@@ -2,7 +2,7 @@
 
 ## 0.2.8
 
-First public release.
+First public release on CurseForge.
 
 - Finds chat requests for mage portals (per city), water and food, your enchanting and tailoring recipes, "LF enchanter" / "LF tailor", and your own services.
 - Auto-invite with a switch per service and a master switch you can click in the side list header.
