@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Side list cards always show the Link button (greyed out when the request names no recipe), so it is easy to find.
+
 ## 0.3.1
 
 - Teleport words: "tp", "teleport", "tele" and similar now count as a portal request ("LF tp to SW").
