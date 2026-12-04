@@ -1,0 +1,813 @@
+-- UI.lua: the panel. Tab 1 lists who asked for what, tab 2 picks your
+-- services, tab 3 picks the chat channels and how the addon behaves.
+local ADDON, ns = ...
+
+local W, H = 740, 650
+local REQ_ROW_H, REQ_ROWS, REQ_MAX = 46, 8, 20
+local SVC_ROW_H, SVC_ROWS, SVC_MAX = 22, 16, 44
+local MIN_W, MIN_H, MAX_W, MAX_H = 680, 640, 1400, 1000
+local RUNE_OF_PORTALS = 17032
+
+local frame, pages, tabs
+local ui = {}
+local reqOffset, svcOffset = 0, 0
+
+local STATUS_COLOR = {
+    New = "ffffffff", Invited = "ff33bbff", Joined = "ff33ff66", ["In group"] = "ff33ff66",
+    Declined = "ffff5555", ["In a group"] = "ffff9933", ["Not found"] = "ffff5555", Left = "ff999999",
+    ["Group full"] = "ffff9933", ["Raid full"] = "ffff9933", ["Not leader"] = "ffff9933", Error = "ffff5555",
+    Thanked = "ffff80ff",
+}
+
+local function Text(parent, font, justify)
+    local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
+    fs:SetJustifyH(justify or "LEFT")
+    fs:SetWordWrap(false)
+    return fs
+end
+
+-- Buttons and switches come from Style.lua (flat, EllesmereUI look).
+local function Button(parent, label, width, onClick)
+    return ns.Style.Button(parent, label, width, 20, onClick)
+end
+
+local function Check(parent, label, onClick)
+    return ns.Style.Toggle(parent, label, onClick)
+end
+
+local function Tooltip(owner, title, body)
+    owner:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(type(title) == "function" and title() or title, 1, 1, 1)
+        local b = type(body) == "function" and body() or body
+        if b then GameTooltip:AddLine(b, nil, nil, nil, true) end
+        GameTooltip:Show()
+    end)
+    owner:SetScript("OnLeave", GameTooltip_Hide)
+end
+
+local function Ago(t)
+    local s = time() - t
+    if s < 60 then return s .. "s" end
+    return math.floor(s / 60) .. "m"
+end
+
+local function ClassColor(class)
+    local c = class and (C_ClassColor and C_ClassColor.GetClassColor(class) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]))
+    if c and c.GenerateHexColor then return c:GenerateHexColor() end
+    if c and c.colorStr then return c.colorStr end
+    return "ffffffff"
+end
+
+-- Text input popup, for keywords and custom services.
+StaticPopupDialogs.OKSSERVICES_INPUT = {
+    text = "%s",
+    button1 = ACCEPT or "Accept",
+    button2 = CANCEL or "Cancel",
+    hasEditBox = 1,
+    editBoxWidth = 320,
+    maxLetters = 400,
+    OnShow = function(self, data)
+        local eb = self.editBox or self.EditBox
+        eb:SetText(data.value or "")
+        eb:HighlightText()
+        eb:SetFocus()
+    end,
+    OnAccept = function(self, data)
+        local eb = self.editBox or self.EditBox
+        data.set(eb:GetText())
+    end,
+    EditBoxOnEnterPressed = function(self, data)
+        local parent = self:GetParent()
+        data.set(self:GetText())
+        parent:Hide()
+    end,
+    EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+}
+
+local function Ask(prompt, value, set)
+    StaticPopup_Show("OKSSERVICES_INPUT", prompt, nil, { value = value, set = set })
+end
+
+-- Requests tab -------------------------------------------------------------
+
+local function Whisper(req)
+    local labels = {}
+    for _, f in ipairs(req.found) do labels[#labels + 1] = f.label end
+    local fmt = ns.DB().whisper or ""
+    local msg = fmt:find("%%s") and fmt:format(table.concat(labels, ", ")) or fmt
+    local cmd = "/w " .. req.full .. " " .. msg
+    if ChatFrame_OpenChat then ChatFrame_OpenChat(cmd) end
+end
+
+local function Kick(req)
+    local kick = (C_PartyInfo and C_PartyInfo.UninviteUnit) or UninviteUnit
+    if kick then pcall(kick, req.full) end
+end
+
+-- Thank you: whispers your thank-you line. Only ever called from a click, so
+-- the game sees a key press or click behind the message. If the send call is
+-- missing or fails, the line goes into your chat box for you to press Enter.
+local function Thank(req)
+    local db = ns.DB()
+    local msg = (db.thanks or "Thanks!"):gsub("{name}", req.name)
+    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    local ok = send and pcall(send, msg, "WHISPER", nil, req.full)
+    if not ok and ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. req.full .. " " .. msg) end
+    req.status = "Thanked"
+    if db.thankKick and ns.InGroup(req.name) then Kick(req) end
+    if db.thankRemove then
+        C_Timer.After(2, function() ns.RemoveRequest(req) end)
+    end
+    ns.Changed()
+end
+
+local function BuildRequestRow(page, i)
+    local row = CreateFrame("Frame", nil, page, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    row:SetHeight(REQ_ROW_H - 2)
+    row:SetPoint("TOPLEFT", 14, -58 - (i - 1) * REQ_ROW_H)
+    row:SetPoint("RIGHT", page, "RIGHT", -22, 0)
+    row.bg = row:CreateTexture(nil, "BACKGROUND")
+    row.bg:SetAllPoints()
+    row.bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.04 or 0.08)
+    row:EnableMouse(true)
+
+    row.name = Text(row, "GameFontNormal")
+    row.name:SetPoint("TOPLEFT", 6, -5)
+    row.name:SetPoint("RIGHT", row, "RIGHT", -360, 0)
+    row.wants = Text(row, "GameFontHighlightSmall")
+    row.wants:SetPoint("LEFT", row.name, "RIGHT", 6, 0)
+    row.wants:SetPoint("RIGHT", row, "RIGHT", -360, 0)
+    row.wants:SetTextColor(1, 0.82, 0)
+    row.msg = Text(row, "GameFontDisableSmall")
+    row.msg:SetPoint("TOPLEFT", 6, -25)
+    row.msg:SetPoint("RIGHT", row, "RIGHT", -360, 0)
+    row.status = Text(row, "GameFontHighlightSmall", "RIGHT")
+    row.status:SetPoint("TOPRIGHT", row, "TOPRIGHT", -6, -5)
+    row.status:SetWidth(100)
+    row.meta = Text(row, "GameFontDisableSmall", "RIGHT")
+    row.meta:SetPoint("TOPRIGHT", row, "TOPRIGHT", -6, -25)
+    row.meta:SetWidth(100)
+
+    row.remove = Button(row, "X", 24, function() if row.req then ns.RemoveRequest(row.req) end end)
+    row.remove:SetPoint("RIGHT", row, "RIGHT", -110, 0)
+    row.kick = Button(row, "Kick", 42, function() if row.req then Kick(row.req) end end)
+    row.kick:SetPoint("RIGHT", row.remove, "LEFT", -2, 0)
+    row.thanks = Button(row, "Thanks", 56, function() if row.req then Thank(row.req) end end)
+    row.thanks:SetPoint("RIGHT", row.kick, "LEFT", -2, 0)
+    Tooltip(row.thanks, "Thank you", "Whispers your thank-you line (set it in Options).")
+    row.whisper = Button(row, "Whisper", 60, function() if row.req then Whisper(row.req) end end)
+    row.whisper:SetPoint("RIGHT", row.thanks, "LEFT", -2, 0)
+    row.invite = Button(row, "Invite", 50, function() if row.req then ns.Invite(row.req, true) end end)
+    row.invite:SetPoint("RIGHT", row.whisper, "LEFT", -2, 0)
+
+    Tooltip(row, function() return row.req and row.req.name or "" end, function()
+        if not row.req then return end
+        return row.req.text .. "\n\n|cffaaaaaa" .. row.req.source .. ", " .. Ago(row.req.time) .. " ago|r"
+            .. (row.req.level and "" or "\n|cffaaaaaaClick to look up their level (/who).|r")
+    end)
+    row:SetScript("OnMouseUp", function() if row.req then ns.Who(row.req) end end)
+    return row
+end
+
+local function RenderRequests()
+    local page = pages[1]
+    local list = ns.requests
+    local max = math.max(0, #list - REQ_ROWS)
+    if reqOffset > max then reqOffset = max end
+    for i, row in ipairs(page.rows) do
+        local req = i <= REQ_ROWS and list[i + reqOffset] or nil
+        row.req = req
+        row:SetShown(req ~= nil)
+        if req then
+            row.name:SetText(("|c%s%s|r  %s"):format(ClassColor(req.class), req.name, ns.LevelText(req)))
+            local labels = {}
+            for _, f in ipairs(req.found) do labels[#labels + 1] = f.label end
+            row.wants:SetText("")
+            local plain = req.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1")
+            row.msg:SetText("|cffffd100" .. table.concat(labels, ", ") .. "|r   " .. plain)
+            row.status:SetText(("|c%s%s|r"):format(STATUS_COLOR[req.status] or "ffffffff", req.status))
+            row.meta:SetText(req.source .. ", " .. Ago(req.time))
+            local inGroup = ns.InGroup(req.name)
+            row.kick:SetShown(inGroup and true or false)
+            row.invite:SetEnabled(not inGroup)
+        end
+    end
+    page.empty:SetShown(#list == 0)
+    local db = ns.DB()
+    ui.scan:SetText(db.enabled and "Scanning: on" or "Scanning: off")
+    ui.auto:SetText(db.clickInvite and "Invite: by button" or (db.autoInvite and "Auto-invite: on" or "Auto-invite: off"))
+    local runes = C_Item and C_Item.GetItemCount and C_Item.GetItemCount(RUNE_OF_PORTALS) or (GetItemCount and GetItemCount(RUNE_OF_PORTALS)) or 0
+    ui.runes:SetText(ns.CharDB().isMage and ("Runes of Portals: " .. runes) or "")
+    ui.count:SetText(#list > 0 and (#list .. (#list == 1 and " request" or " requests")) or "")
+end
+
+local function BuildRequestsPage(parent)
+    local page = CreateFrame("Frame", nil, parent)
+    page:SetAllPoints()
+    ui.scan = Button(page, "", 110, function()
+        ns.DB().enabled = not ns.DB().enabled
+        ns.Changed()
+    end)
+    ui.scan:SetPoint("TOPLEFT", 14, -30)
+    Tooltip(ui.scan, "Chat scan", "Turns reading chat on or off. Off means no new requests and no invites.")
+    ui.auto = Button(page, "", 130, function()
+        local db = ns.DB()
+        if db.clickInvite then
+            db.clickInvite = false
+            ns.Print("Trying automatic invites again.")
+        else
+            db.autoInvite = not db.autoInvite
+        end
+        ns.Changed()
+    end)
+    ui.auto:SetPoint("LEFT", ui.scan, "RIGHT", 6, 0)
+    Tooltip(ui.auto, "Invites", "On: players are invited as soon as they ask. Off: they are only listed, and you click Invite.\n\n\"By button\" means the game blocked an automatic invite; click to try automatic again.")
+    local clear = Button(page, "Clear", 60, function() ns.ClearRequests() end)
+    clear:SetPoint("TOPRIGHT", -14, -30)
+    local sideBtn = Button(page, "Side list", 70, function()
+        ns.DB().layout = "side"
+        if ns.ShowTracker then ns.ShowTracker() end
+        frame:Hide()
+    end)
+    sideBtn:SetPoint("RIGHT", clear, "LEFT", -4, 0)
+    Tooltip(sideBtn, "Side list", "Switch to a narrow request list you can keep open while playing, like the quest tracker.")
+    ui.runes = Text(page, "GameFontHighlightSmall", "RIGHT")
+    ui.runes:SetPoint("RIGHT", sideBtn, "LEFT", -10, 0)
+    ui.count = Text(page, "GameFontDisableSmall")
+    ui.count:SetPoint("LEFT", ui.auto, "RIGHT", 10, 0)
+
+    page.rows = {}
+    for i = 1, REQ_MAX do page.rows[i] = BuildRequestRow(page, i) end
+    page.empty = Text(page, "GameFontDisable", "CENTER")
+    page.empty:SetPoint("CENTER", 0, 0)
+    page.empty:SetPoint("LEFT", 40, 0)
+    page.empty:SetPoint("RIGHT", -40, 0)
+    page.empty:SetWordWrap(true)
+    page.empty:SetText("No requests yet.\nPlayers who ask in chat for a service you offer show up here.\nType /svc test LF port to IF to try one.")
+    page:EnableMouseWheel(true)
+    page:SetScript("OnMouseWheel", function(_, d)
+        reqOffset = math.max(0, reqOffset - d)
+        RenderRequests()
+    end)
+    -- Ages ("2m") move on their own.
+    page.elapsed = 0
+    page:SetScript("OnUpdate", function(self, e)
+        self.elapsed = self.elapsed + e
+        if self.elapsed > 5 then
+            self.elapsed = 0
+            RenderRequests()
+        end
+    end)
+    return page
+end
+
+-- Services tab ---------------------------------------------------------------
+
+local function SvcEntries()
+    local db, c = ns.DB(), ns.CharDB()
+    local s = db.services
+    local list = {}
+    local function Header(text, note) list[#list + 1] = { kind = "header", text = text, note = note } end
+    local function Group(key, label, tip)
+        list[#list + 1] = { kind = "toggle", label = label, tip = tip,
+            get = function() return s[key].on end, set = function(v) s[key].on = v end,
+            invite = function() return s[key].invite end, setInvite = function(v) s[key].invite = v end }
+    end
+
+    Header("Mage", c.isMage == false and "(this character is not a mage)" or nil)
+    Group("portal", "Portals", "People asking for a portal to a city you have switched on below.")
+    for _, city in ipairs(ns.Known.Cities()) do
+        local known = ns.Known.KnowsPortal(city)
+        list[#list + 1] = { kind = "toggle", indent = 1, label = "Portal: " .. city .. (known and "" or " |cff888888(not learned)|r"),
+            get = function()
+                local v = s.portal.cities[city]
+                if v == nil then return ns.Known.PortalDefault(city) end
+                return v
+            end,
+            set = function(v) s.portal.cities[city] = v end }
+    end
+    list[#list + 1] = { kind = "toggle", indent = 1, label = "Portal asked without a city",
+        tip = "\"LF mage port\" with no city named.",
+        get = function() return s.portal.anyCity end, set = function(v) s.portal.anyCity = v end }
+    Group("water", "Water", "Conjured water requests. Separate from food.")
+    Group("food", "Food", "Conjured food requests. Separate from water.")
+
+    for _, prof in ipairs({ { "enchanting", "Enchanting", "enchAny", "\"LF enchanter\" (no enchant named)" },
+                            { "tailoring", "Tailoring", "tailorAny", "\"LF tailor\" (no item named)" } }) do
+        local key, title, anyKey, anyLabel = prof[1], prof[2], prof[3], prof[4]
+        local recipes = c.recipes[key] or {}
+        local total = 0
+        for _ in pairs(recipes) do total = total + 1 end
+        local ids = ns.VisibleRecipes(key)
+        local has = ns.Known.HasProfession(key == "enchanting" and 333 or 197)
+        local folded = db.collapsed[key]
+        local note
+        if total == 0 then
+            note = "|cffff9933Open your " .. title .. " window once to load your recipes.|r"
+        elseif has == false then
+            note = "(not on this character)"
+        else
+            note = ("%d of %d recipes listed"):format(#ids, total)
+        end
+        -- The header's box turns the whole profession on or off.
+        list[#list + 1] = { kind = "header", text = title, note = note, fold = key,
+            get = function() return s[key].on or s[anyKey].on end,
+            set = function(v) s[key].on = v; s[anyKey].on = v end }
+        if s[key].on or s[anyKey].on then
+            Group(anyKey, anyLabel, "Anyone asking for an " .. (key == "enchanting" and "enchanter" or "tailor") .. " in general.")
+            Group(key, "Known " .. title:lower() .. " recipes", "People asking for one of your listed recipes, by its words or a link.")
+            if not folded then
+                local function Filter(field, label, tip)
+                    list[#list + 1] = { kind = "toggle", indent = 1, label = "|cffaaaaaa" .. label .. "|r", tip = tip,
+                        get = function() return s[key][field] end, set = function(v) s[key][field] = v end }
+                end
+                Filter("bestOnly", "Best rank only", "Of \"Minor\", \"Lesser\", \"Greater\" ... of the same enchant, list only your highest.")
+                Filter("hideGrey", "Hide grey (trivial) recipes", "Recipes that no longer give skill. Reopen the profession window after an update so they are marked.")
+                if key == "enchanting" then Filter("showOther", "Show rods, oils and wands") end
+                for _, id in ipairs(ids) do
+                    local r = recipes[id]
+                    local label = key == "enchanting" and r.name:gsub("^Enchant ", "") or r.name
+                    local function Auto()
+                        if key ~= "enchanting" then return (r.name:lower()) end
+                        local rules = ns.Match.EnchantRules(r.name)
+                        if not rules then return (r.name:lower()) end
+                        local parts = {}
+                        for _, rule in ipairs(rules) do parts[#parts + 1] = table.concat(rule, " "):lower() end
+                        return table.concat(parts, ", ")
+                    end
+                    list[#list + 1] = { kind = "toggle", indent = 2, label = label, recipe = id,
+                        get = function() return ns.RecipeOn(key, id, r.name) end,
+                        set = function(v) db.recipeOff[id] = (not v) or nil end,
+                        keys = function() return db.recipeKeys[id] end,
+                        setKeys = function(v)
+                            v = strtrim(v)
+                            db.recipeKeys[id] = (v ~= "" and v ~= Auto()) and v or nil
+                        end,
+                        auto = Auto }
+                end
+            end
+        end
+    end
+
+    Header("Your own services", "Anything else: words people use, comma separated.")
+    Group("custom", "Custom services", "Your own entries below.")
+    for i, cs in ipairs(db.custom) do
+        list[#list + 1] = { kind = "toggle", indent = 1, label = cs.label or ("Custom " .. i), custom = i,
+            get = function() return cs.on ~= false end, set = function(v) cs.on = v end,
+            keys = function() return cs.keys end, setKeys = function(v) cs.keys = strtrim(v) end,
+            auto = function() return "" end }
+    end
+    list[#list + 1] = { kind = "add" }
+    return list
+end
+
+local function BuildSvcRow(page, i)
+    local row = CreateFrame("Frame", nil, page)
+    row:SetHeight(SVC_ROW_H)
+    row:SetPoint("TOPLEFT", 14, -32 - (i - 1) * SVC_ROW_H)
+    row:SetPoint("RIGHT", page, "RIGHT", -26, 0)
+    row.header = Text(row, "GameFontNormal")
+    row.header:SetPoint("LEFT", 2, 0)
+    row.note = Text(row, "GameFontDisableSmall")
+    row.note:SetPoint("LEFT", row.header, "RIGHT", 8, 0)
+    row.check = Check(row, "", function(_, v)
+        if row.entry and row.entry.set then
+            row.entry.set(v)
+            ns.Changed()
+        end
+    end)
+    row.invite = Check(row, "Auto-invite", function(_, v)
+        if row.entry and row.entry.setInvite then
+            row.entry.setInvite(v)
+            ns.Changed()
+        end
+    end)
+    row.invite:SetPoint("RIGHT", row, "RIGHT", -160, 0)
+    Tooltip(row.invite, "Auto-invite", "On: people asking for this are invited right away. Off: they are only listed and you click Invite.\n\nNeeds \"Invite automatically\" on in Options (or the Auto-invite button on the Requests tab).")
+    row.keys = Button(row, "Words", 60, function()
+        local e = row.entry
+        if not e then return end
+        local own = e.keys()
+        Ask(("Words for %s, comma separated. Each part needs all its words, e.g. \"2h agi, 25 agi\". Clear it to go back to the automatic words.")
+            :format(e.label), (own and own ~= "") and own or e.auto() or "", function(v)
+                e.setKeys(v)
+                ns.Changed()
+            end)
+    end)
+    row.keys:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+    row.del = Button(row, "X", 22, function()
+        local e = row.entry
+        if e and e.custom then
+            table.remove(ns.DB().custom, e.custom)
+            ns.Changed()
+        end
+    end)
+    row.del:SetPoint("RIGHT", row.keys, "LEFT", -2, 0)
+    row.add = Button(row, "Add custom service", 150, function()
+        Ask("Name of the service (e.g. \"Lockpicking\" or \"Summons\"):", "", function(label)
+            label = strtrim(label)
+            if label == "" then return end
+            Ask(("Words people use for %s, comma separated (e.g. \"lockpick, open box\"):"):format(label), "", function(keys)
+                table.insert(ns.DB().custom, { label = label, keys = strtrim(keys), on = true })
+                ns.Changed()
+            end)
+        end)
+    end)
+    row.add:SetPoint("LEFT", 2, 0)
+    row.fold = Button(row, "+", 22, function()
+        local e = row.entry
+        if e and e.fold then
+            local c = ns.DB().collapsed
+            c[e.fold] = not c[e.fold]
+            ns.Changed()
+        end
+    end)
+    row.fold:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+    Tooltip(row.fold, "Recipes", "Show or hide the recipe list.")
+    row:EnableMouse(true)
+    row:SetScript("OnEnter", function(self)
+        local e = self.entry
+        if not (e and (e.tip or e.recipe)) then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(e.label, 1, 1, 1)
+        if e.tip then GameTooltip:AddLine(e.tip, nil, nil, nil, true) end
+        if e.recipe then
+            local own = e.keys()
+            GameTooltip:AddLine("Matches: " .. (own and ("|cff33ff66" .. own .. "|r (your words)") or e.auto()), nil, nil, nil, true)
+            GameTooltip:AddLine("A link to this enchant or item always matches.", 0.6, 0.6, 0.6, true)
+        end
+        GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", GameTooltip_Hide)
+    return row
+end
+
+local function RenderServices()
+    local page = pages[2]
+    local list = SvcEntries()
+    local max = math.max(0, #list - SVC_ROWS)
+    if svcOffset > max then svcOffset = max end
+    for i, row in ipairs(page.rows) do
+        local e = i <= SVC_ROWS and list[i + svcOffset] or nil
+        row.entry = e
+        row:SetShown(e ~= nil)
+        if e then
+            local isHeader, isAdd = e.kind == "header", e.kind == "add"
+            local headerCheck = isHeader and e.get ~= nil
+            row.header:SetShown(isHeader)
+            row.note:SetShown(isHeader)
+            row.add:SetShown(isAdd)
+            row.check:SetShown((not isHeader and not isAdd) or headerCheck)
+            row.fold:SetShown(isHeader and e.fold ~= nil and e.get() and true or false)
+            row.invite:SetShown(e.setInvite ~= nil)
+            row.keys:SetShown(e.setKeys ~= nil)
+            row.del:SetShown(e.custom ~= nil)
+            if isHeader then
+                row.header:SetText(e.text)
+                row.note:SetText(e.note or "")
+                row.header:ClearAllPoints()
+                if headerCheck then
+                    row.check:ClearAllPoints()
+                    row.check:SetPoint("LEFT", 0, 0)
+                    row.check:SetChecked(e.get() and true or false)
+                    row.check.label:SetText("")
+                    row.header:SetPoint("LEFT", row.check, "RIGHT", 2, 1)
+                else
+                    row.header:SetPoint("LEFT", 2, 0)
+                end
+                if e.fold then row.fold:SetText(ns.DB().collapsed[e.fold] and "+" or "-") end
+            elseif not isAdd then
+                row.check:ClearAllPoints()
+                row.check:SetPoint("LEFT", 4 + (e.indent or 0) * 20, 0)
+                row.check:SetChecked(e.get() and true or false)
+                row.check.label:SetText(e.label)
+                row.check.label:SetFontObject(e.indent and "GameFontHighlightSmall" or "GameFontNormalSmall")
+                if e.invite then row.invite:SetChecked(e.invite() and true or false) end
+                if e.setKeys then row.keys:SetText(e.keys() and e.keys() ~= "" and "Words*" or "Words") end
+            end
+        end
+    end
+    page.scrollText:SetText(#list > SVC_ROWS and ("%d-%d of %d (scroll)"):format(svcOffset + 1, math.min(#list, svcOffset + SVC_ROWS), #list) or "")
+end
+
+local function BuildServicesPage(parent)
+    local page = CreateFrame("Frame", nil, parent)
+    page:SetAllPoints()
+    page.rows = {}
+    for i = 1, SVC_MAX do page.rows[i] = BuildSvcRow(page, i) end
+    page.scrollText = Text(page, "GameFontDisableSmall", "RIGHT")
+    page.scrollText:SetPoint("BOTTOMRIGHT", -16, 10)
+    page:EnableMouseWheel(true)
+    page:SetScript("OnMouseWheel", function(_, d)
+        svcOffset = math.max(0, svcOffset - d * 3)
+        RenderServices()
+    end)
+    return page
+end
+
+-- Options tab --------------------------------------------------------------
+
+local function Edit(parent, width, get, set)
+    local eb = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+    eb:SetSize(width, 20)
+    eb:SetAutoFocus(false)
+    eb:SetScript("OnShow", function(self) self:SetText(tostring(get() or "")); self:SetCursorPosition(0) end)
+    eb:SetScript("OnEnterPressed", function(self) set(self:GetText()); self:ClearFocus(); ns.Changed() end)
+    eb:SetScript("OnEditFocusLost", function(self) set(self:GetText()); ns.Changed() end)
+    eb:SetScript("OnEscapePressed", function(self) self:SetText(tostring(get() or "")); self:ClearFocus() end)
+    eb.get = get
+    ui.edits = ui.edits or {}
+    ui.edits[#ui.edits + 1] = eb
+    return eb
+end
+
+local function RenderOptions()
+    local page = pages[3]
+    local db = ns.DB()
+    -- Channels: the fixed ones, then every numbered channel seen so far.
+    local keys = {}
+    for _, s in ipairs(ns.FIXED_SOURCES) do
+        keys[#keys + 1] = { label = s.label, get = function() return db.sources[s.key] end, set = function(v) db.sources[s.key] = v end }
+    end
+    local names = {}
+    for name in pairs(db.channels) do names[#names + 1] = name end
+    table.sort(names)
+    for _, name in ipairs(names) do
+        keys[#keys + 1] = { label = name, get = function() return db.channels[name] end, set = function(v) db.channels[name] = v end }
+    end
+    for i, k in ipairs(keys) do
+        local c = page.chans[i]
+        if not c then
+            c = Check(page, "", function(self, v) if self.k then self.k.set(v); ns.Changed() end end)
+            c:SetPoint("TOPLEFT", 16, -52 - (i - 1) * 22)
+            page.chans[i] = c
+        end
+        c.k = k
+        c.label:SetText(k.label)
+        c:SetChecked(k.get() and true or false)
+        c:Show()
+    end
+    for i = #keys + 1, #page.chans do page.chans[i]:Hide() end
+    page.chanNote:SetPoint("TOPLEFT", 18, -56 - #keys * 22)
+    for _, c in ipairs(page.opts) do c:SetChecked(c.get() and true or false) end
+    for _, eb in ipairs(ui.edits or {}) do
+        if not eb:HasFocus() then
+            eb:SetText(tostring(eb.get() or ""))
+            eb:SetCursorPosition(0)
+        end
+    end
+end
+
+local function BuildOptionsPage(parent)
+    local page = CreateFrame("Frame", nil, parent)
+    page:SetAllPoints()
+    local db = ns.DB()
+    local h1 = Text(page, "GameFontNormal")
+    h1:SetPoint("TOPLEFT", 16, -32)
+    h1:SetText("Chat to scan")
+    page.chans = {}
+    page.chanNote = Text(page, "GameFontDisableSmall")
+    page.chanNote:SetWidth(180)
+    page.chanNote:SetWordWrap(true)
+    page.chanNote:SetText("Trade, General, LookingForGroup and custom channels appear here once someone talks in them.")
+
+    local x = 230
+    local h2 = Text(page, "GameFontNormal")
+    h2:SetPoint("TOPLEFT", x, -32)
+    h2:SetText("Behaviour")
+    -- Version, so it is easy to see which build the game loaded.
+    local getMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    local ver = getMeta and getMeta(ADDON, "Version")
+    local vt = Text(page, "GameFontDisableSmall", "RIGHT")
+    vt:SetPoint("TOPRIGHT", -16, -34)
+    vt:SetText(ver and ("v" .. ver) or "")
+    page.opts = {}
+    local y = -52
+    local function Opt(key, label, tip)
+        local c = Check(page, label, function(_, v) db[key] = v; ns.Changed() end)
+        c:SetPoint("TOPLEFT", x, y)
+        c.get = function() return db[key] end
+        if tip then Tooltip(c, label, tip) end
+        page.opts[#page.opts + 1] = c
+        y = y - 22
+        return c
+    end
+    Opt("enabled", "Scan chat", "Off: nothing is read, nobody is invited.")
+    Opt("autoInvite", "Invite automatically", "Off: requests are listed and you click Invite.")
+    Opt("requireAsk", "Only lines that ask (LF, WTB, need, anyone, ?)", "Skips ads like \"Portals to all cities, PST\". Whispers always count.")
+    Opt("showOnRequest", "Show new requests (open the panel or side list)")
+    local side = Check(page, "Side list for requests (like the quest tracker)", function(_, v)
+        db.layout = v and "side" or "window"
+        if v and ns.ShowTracker then ns.ShowTracker() elseif ns.HideTracker then ns.HideTracker() end
+    end)
+    side:SetPoint("TOPLEFT", x, y)
+    side.get = function() return db.layout == "side" end
+    Tooltip(side, "Side list", "A narrow list you keep open at the side of the screen while you play. Drag its title to move it, the corner to resize. /svc side shows or hides it.")
+    page.opts[#page.opts + 1] = side
+    y = y - 22
+    local mm = Check(page, "Show the OKS button (drag it anywhere)", function(_, v)
+        if ns.ShowMinimapButton then ns.ShowMinimapButton(v) end
+    end)
+    mm:SetPoint("TOPLEFT", x, y)
+    mm.get = function() return not db.buttonHide end
+    Tooltip(mm, "OKS button", "Left-click: side list. Right-click: full window. The number on it counts waiting requests.")
+    page.opts[#page.opts + 1] = mm
+    y = y - 22
+    local onMap = Check(page, "Put the OKS button on the minimap", function(_, v)
+        if ns.SetButtonOnMinimap then ns.SetButtonOnMinimap(v) end
+    end)
+    onMap:SetPoint("TOPLEFT", x, y)
+    onMap.get = function() return db.buttonOnMinimap end
+    Tooltip(onMap, "On the minimap", "The button sits on the edge of the minimap and you drag it around the rim. Off: it floats where you put it.")
+    page.opts[#page.opts + 1] = onMap
+    y = y - 22
+    Opt("buttonLocked", "Lock the OKS button in place")
+    local lockList = Check(page, "Lock the side list (no moving or resizing)", function(_, v)
+        if ns.SetTrackerLocked then ns.SetTrackerLocked(v) end
+    end)
+    lockList:SetPoint("TOPLEFT", x, y)
+    lockList.get = function() return ns.DB().trackerLocked end
+    Tooltip(lockList, "Lock the side list", "Also the lock icon in the side list's title bar.")
+    page.opts[#page.opts + 1] = lockList
+    y = y - 22
+    Opt("thankKick", "Thanks also removes them from the group")
+    Opt("thankRemove", "Thanks also clears the request")
+    Opt("sound", "Play a sound on a new request")
+    Opt("skipInstances", "Stop scanning inside dungeons and raids")
+    Opt("convertToRaid", "Turn a full party into a raid to invite more")
+
+    local function Field(label, width, get, set, tip)
+        local l = Text(page, "GameFontHighlightSmall")
+        l:SetPoint("TOPLEFT", x + 4, y - 6)
+        l:SetText(label)
+        local eb = Edit(page, width, get, set)
+        eb:SetPoint("TOPLEFT", x + 160, y - 2)
+        if tip then Tooltip(eb, label, tip) end
+        y = y - 26
+        return eb
+    end
+    Field("Invite same player again after", 50, function() return db.cooldown end,
+        function(v) db.cooldown = math.max(0, tonumber(v) or db.cooldown) end, "Seconds. Stops repeat invites when someone asks twice.")
+    Field("Keep requests for (minutes)", 50, function() return db.keepMinutes end,
+        function(v) db.keepMinutes = math.max(1, tonumber(v) or db.keepMinutes) end)
+    Field("Request words", 240, function() return db.askWords end, function(v) db.askWords = v end,
+        "A line must have one of these (or a ?) to count. Comma separated.")
+    Field("Ignore lines with", 240, function() return db.ignoreWords end, function(v) db.ignoreWords = v end,
+        "Lines with any of these are skipped (sellers, recruiters). LF2M style group ads are always skipped.")
+    Field("Side list line height", 50, function() return db.lineHeight or 30 end,
+        function(v) if ns.SetLineHeight then ns.SetLineHeight(v) end end, "Height of each line in the Lines view, 20 to 44. Default 30.")
+    Field("OKS button size", 50, function() return db.buttonSize or 24 end,
+        function(v) if ns.SetButtonSize then ns.SetButtonSize(v) end end, "Pixels, 14 to 64. Default 24.")
+    Field("Thank-you text", 240, function() return db.thanks end, function(v) db.thanks = v end,
+        "Whispered by the Thanks button. {name} becomes their name.")
+    Field("Whisper button text", 240, function() return db.whisper end, function(v) db.whisper = v end,
+        "Put into your chat box by the Whisper button; you press Enter to send. %s becomes what they asked for.")
+
+    local reset = Button(page, "Rescan spells", 110, function()
+        ns.Known.ScanSpells()
+        ns.Print("Spellbook read again.")
+    end)
+    reset:SetPoint("TOPLEFT", x, y - 8)
+    Tooltip(reset, "Rescan spells", "Reads your portals and conjure spells again. Recipes load when you open the profession window.")
+    return page
+end
+
+-- Window -------------------------------------------------------------------
+
+local TITLES = { "OKS Services: Requests", "OKS Services: Services", "OKS Services: Options" }
+
+local function Render()
+    if not (frame and frame:IsShown()) then return end
+    local tab = ns.DB().tab or 1
+    if tab == 1 then RenderRequests() elseif tab == 2 then RenderServices() else RenderOptions() end
+end
+
+local function Build()
+    frame = CreateFrame("Frame", "OKSServicesFrame", UIParent, ns.Style.TEMPLATE)
+    frame:Hide()
+    ns.Style.Flat(frame, unpack(ns.Style.BG))
+    ns.Style.Shadow(frame, 8, 0.8)
+    local size = ns.DB().size
+    frame:SetSize(math.max(MIN_W, size and size[1] or W), math.max(MIN_H, size and size[2] or H))
+    frame:SetPoint("CENTER")
+    -- Resizable from the bottom-right corner; the lists show as many rows as fit.
+    frame:SetResizable(true)
+    if frame.SetResizeBounds then frame:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H)
+    elseif frame.SetMinResize then frame:SetMinResize(MIN_W, MIN_H); frame:SetMaxResize(MAX_W, MAX_H) end
+    local grip = CreateFrame("Button", nil, frame)
+    grip:SetSize(16, 16)
+    grip:SetPoint("BOTTOMRIGHT", -4, 4)
+    grip:SetFrameLevel((frame:GetFrameLevel() or 1) + 10)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOMRIGHT") end)
+    grip:SetScript("OnMouseUp", function()
+        frame:StopMovingOrSizing()
+        ns.DB().size = { math.floor(frame:GetWidth() + 0.5), math.floor(frame:GetHeight() + 0.5) }
+        local p, _, rp, x, y = frame:GetPoint()
+        ns.DB().pos = { p, rp, x, y }
+    end)
+    local function Fit()
+        local h = frame:GetHeight() or H
+        REQ_ROWS = math.max(3, math.min(REQ_MAX, math.floor((h - 70) / REQ_ROW_H)))
+        SVC_ROWS = math.max(5, math.min(SVC_MAX, math.floor((h - 60) / SVC_ROW_H)))
+    end
+    frame:SetScript("OnSizeChanged", function()
+        Fit()
+        if pages then ns.Changed() end
+    end)
+    Fit()
+    frame:SetFrameStrata("HIGH")
+    frame:SetToplevel(true)
+    frame:SetMovable(true)
+    frame:SetClampedToScreen(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local p, _, rp, x, y = self:GetPoint()
+        ns.DB().pos = { p, rp, x, y }
+    end)
+    local pos = ns.DB().pos
+    if pos then
+        frame:ClearAllPoints()
+        frame:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+    end
+    tinsert(UISpecialFrames, "OKSServicesFrame")
+    -- Title bar: name, tabs with a line under the open one, close at the right.
+    local bar = CreateFrame("Frame", nil, frame, ns.Style.TEMPLATE)
+    bar:SetPoint("TOPLEFT", 0, 0)
+    bar:SetPoint("TOPRIGHT", 0, 0)
+    bar:SetHeight(26)
+    ns.Style.Flat(bar, 0.04, 0.045, 0.05, 1)
+    ns.Style.Edge(bar, { 0, 0, 0, 0.9 })
+    bar:EnableMouse(true)
+    bar:RegisterForDrag("LeftButton")
+    bar:SetScript("OnDragStart", function() frame:StartMoving() end)
+    bar:SetScript("OnDragStop", function()
+        frame:StopMovingOrSizing()
+        local p, _, rp, x, y = frame:GetPoint()
+        ns.DB().pos = { p, rp, x, y }
+    end)
+    local icon = bar:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(16, 16)
+    icon:SetPoint("LEFT", 6, 0)
+    icon:SetTexture("Interface\\Icons\\Spell_Arcane_PortalStormwind")
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    ui.title = Text(bar, "GameFontHighlight")
+    ui.title:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+    ui.title:SetText("OKS Services")
+    local close = ns.Style.IconButton(bar, "Interface\\Buttons\\UI-StopButton", function() frame:Hide() end, "Close this window.", "Close")
+    close:SetPoint("RIGHT", -6, 0)
+    ui.bar = bar
+
+    pages = { BuildRequestsPage(frame), BuildServicesPage(frame), BuildOptionsPage(frame) }
+    tabs = {}
+    for i, label in ipairs({ "Requests", "Services", "Options" }) do
+        local t = ns.Style.Tab(ui.bar, label, function() ns.ShowTab(i) end)
+        if i == 1 then t:SetPoint("LEFT", ui.title, "RIGHT", 18, -1)
+        else t:SetPoint("LEFT", tabs[i - 1], "RIGHT", 2, 0) end
+        tabs[i] = t
+    end
+    frame:SetScript("OnShow", function() ns.ShowTab(ns.DB().tab or 1) end)
+    frame:RegisterEvent("BAG_UPDATE_DELAYED")
+    frame:SetScript("OnEvent", Render)
+    ns.OnChange(Render)
+end
+
+function ns.ShowTab(i)
+    if not frame then Build() end
+    ns.DB().tab = i
+    for n, p in ipairs(pages) do p:SetShown(n == i) end
+    for n, t in ipairs(tabs) do t:SetSelected(n == i) end
+    Render()
+end
+
+-- `fromChat`: opened by a new request. Goes to the Requests tab but never
+-- steals focus from a box you are typing in.
+-- Helpers the side list (Tracker.lua) shares.
+ns.UI = { Whisper = Whisper, Kick = Kick, Thank = Thank, ClassColor = ClassColor, Ago = Ago, STATUS_COLOR = STATUS_COLOR, Tooltip = Tooltip }
+
+function ns.ShowPanel(fromChat)
+    -- With the side list on, new requests show there instead of opening the big window.
+    if fromChat and ns.DB().layout == "side" and ns.ShowTracker then return ns.ShowTracker() end
+    if not frame then Build() end
+    if fromChat then
+        if frame:IsShown() then return end
+        if InCombatLockdown() then return end
+        ns.DB().tab = 1
+    end
+    frame:Show()
+end
+
+function ns.TogglePanel()
+    if not frame then Build() end
+    frame:SetShown(not frame:IsShown())
+end

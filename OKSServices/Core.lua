@@ -1,0 +1,594 @@
+-- Core.lua: settings, the chat scan, invites and the request list.
+local ADDON, ns = ...
+
+local PREFIX = "|cffffd100OKS|r |cff69ccf0Services|r: "
+local MAX_REQUESTS = 60
+
+-- Channels you can scan. Numbered channels (General, Trade, LookingForGroup
+-- and any custom ones) are added to the Options tab the first time a line
+-- from them is seen.
+ns.CHAT_EVENTS = {
+    CHAT_MSG_CHANNEL = "CHANNEL",
+    CHAT_MSG_SAY = "SAY",
+    CHAT_MSG_YELL = "YELL",
+    CHAT_MSG_WHISPER = "WHISPER",
+    CHAT_MSG_GUILD = "GUILD",
+    CHAT_MSG_OFFICER = "GUILD",
+    CHAT_MSG_PARTY = "PARTY",
+    CHAT_MSG_PARTY_LEADER = "PARTY",
+    CHAT_MSG_RAID = "RAID",
+    CHAT_MSG_RAID_LEADER = "RAID",
+    CHAT_MSG_EMOTE = "EMOTE",
+}
+ns.FIXED_SOURCES = {
+    { key = "SAY", label = "Say" },
+    { key = "YELL", label = "Yell" },
+    { key = "WHISPER", label = "Whispers" },
+    { key = "GUILD", label = "Guild" },
+    { key = "PARTY", label = "Party" },
+    { key = "RAID", label = "Raid" },
+    { key = "EMOTE", label = "Emotes" },
+}
+local CHANNEL_DEFAULT_OFF = { LocalDefense = true, WorldDefense = true, GuildRecruitment = true }
+
+local DEFAULTS = {
+    enabled = true,          -- scan chat at all
+    autoInvite = true,       -- master switch for invites; each service also has its own
+    requireAsk = true,       -- a line must have a request word (LF, WTB, need, anyone, ?) unless it is a whisper
+    askWords = "lf, looking for, wtb, need, needs, needed, anyone, anybody, someone, somebody, pls, plz, please, buy, buying, want, sell me, can i get, can someone, can anyone",
+    ignoreWords = "lfw, lf work, looking for work, wts, wtt, selling, offering, lfg, recruiting, recruit, guild, pst, whisper me, whisper for, w me, msg me, pm me, hit me up, your mats, ur mats, own mats, tips, tips appreciated, free, open for, all cities, any city, porting, portals to, ports to",
+    wordsVersion = 2,
+    sources = { SAY = true, YELL = true, WHISPER = true, GUILD = true, PARTY = true, RAID = false, EMOTE = false },
+    channels = {},           -- [channel base name] = true/false
+    cooldown = 120,          -- seconds before the same player is invited again
+    keepMinutes = 15,        -- requests older than this drop off the list
+    layout = "window",       -- "side": requests show in the narrow side list (Tracker.lua)
+    showOnRequest = true,    -- open the panel when a new request comes in
+    sound = true,
+    skipInstances = true,    -- no scanning inside dungeons and raids (chat is hidden there anyway)
+    convertToRaid = false,   -- turn a full party into a raid to invite more
+    whisper = "Hi! Invite sent for %s, come find me.",
+    thanks = "Thanks {name}, have fun!",
+    thankKick = false,
+    thankRemove = false,
+    clickInvite = false,     -- set when the game blocks invites from chat: invite with the panel button only
+    services = {
+        portal = { on = true, invite = true, cities = {}, anyCity = true },
+        water = { on = true, invite = true },
+        food = { on = true, invite = true },
+        enchanting = { on = true, invite = true, bestOnly = true, hideGrey = false, showOther = false },
+        enchAny = { on = true, invite = true },
+        tailoring = { on = true, invite = true, bestOnly = true, hideGrey = true },
+        tailorAny = { on = true, invite = true },
+        custom = { on = true, invite = true },
+    },
+    collapsed = { enchanting = true, tailoring = true },  -- recipe lists folded on the Services tab
+    recipeOff = {},          -- [recipeID] = true when you switched a recipe off
+    recipeOn = {},           -- [recipeID] = true when you switched on one that starts off (rods, oils)
+    recipeKeys = {},         -- [recipeID] = "your own words, comma separated"
+    custom = {},             -- { label, keys, on }
+    debug = false,
+}
+
+function ns.Print(fmt, ...)
+    print(PREFIX .. (select("#", ...) > 0 and fmt:format(...) or fmt))
+end
+
+function ns.Debug(fmt, ...)
+    if OKSServicesDB and OKSServicesDB.debug then ns.Print("|cff888888" .. fmt .. "|r", ...) end
+end
+
+function ns.DB() return OKSServicesDB end
+
+local function CharKey()
+    return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
+end
+
+function ns.CharDB()
+    local db = OKSServicesDB
+    db.chars = db.chars or {}
+    local key = CharKey()
+    local c = db.chars[key]
+    if not c then
+        c = {}
+        db.chars[key] = c
+    end
+    c.recipes = c.recipes or {}
+    c.portals = c.portals or {}
+    return c
+end
+
+local function Fill(dst, src)
+    for k, v in pairs(src) do
+        if dst[k] == nil then
+            if type(v) == "table" then
+                dst[k] = {}
+                Fill(dst[k], v)
+            else
+                dst[k] = v
+            end
+        elseif type(v) == "table" and type(dst[k]) == "table" then
+            Fill(dst[k], v)
+        end
+    end
+end
+
+local function InitDB()
+    if type(OKSServicesDB) ~= "table" then OKSServicesDB = {} end
+    -- 0.1.0 counted "lfw" (looking for work, a seller) as a request word: reset the word lists.
+    if (OKSServicesDB.wordsVersion or 1) < DEFAULTS.wordsVersion then
+        OKSServicesDB.askWords, OKSServicesDB.ignoreWords = nil, nil
+        OKSServicesDB.wordsVersion = DEFAULTS.wordsVersion
+    end
+    Fill(OKSServicesDB, DEFAULTS)
+end
+
+-- Listeners: the panel redraws when anything changes.
+local listeners = {}
+function ns.OnChange(fn) listeners[#listeners + 1] = fn end
+local changeQueued = false
+function ns.Changed()
+    ns.servicesCache = nil
+    if changeQueued then return end
+    changeQueued = true
+    C_Timer.After(0, function()
+        changeQueued = false
+        for _, fn in ipairs(listeners) do pcall(fn) end
+    end)
+end
+
+-- The services you offer, ready for Match.Find --------------------------------
+
+local function RecipeLabel(group, name)
+    if group == "enchanting" then return (name:gsub("^Enchant ", "")) end
+    return name
+end
+
+-- A recipe that does not start with "Enchant" (rods, oils, wands) starts off,
+-- since nobody asks for those in trade.
+function ns.RecipeOn(group, id, name)
+    local db = ns.DB()
+    if db.recipeOff[id] then return false end
+    return true
+end
+
+-- The recipes a profession offers after its filters: best rank of each enchant
+-- only, no grey (trivial) recipes, no rods/oils/wands unless asked for.
+function ns.VisibleRecipes(group)
+    local s = ns.DB().services[group]
+    local recipes = ns.CharDB().recipes[group] or {}
+    local best = {}
+    local ids = {}
+    for id, r in pairs(recipes) do
+        local other = group == "enchanting" and not r.name:find("^Enchant ")
+        local keep = not (other and not s.showOther) and not (s.hideGrey and r.trivial)
+        if keep and s.bestOnly then
+            local fam, rank = ns.Match.Family(group, r.name)
+            if fam then
+                local b = best[fam]
+                if b and b.rank >= rank then
+                    keep = false
+                else
+                    best[fam] = { rank = rank, id = id }
+                end
+            end
+        end
+        if keep then ids[#ids + 1] = id end
+    end
+    local out = {}
+    for _, id in ipairs(ids) do
+        local fam = s.bestOnly and ns.Match.Family(group, recipes[id].name)
+        if not fam or best[fam].id == id then out[#out + 1] = id end
+    end
+    table.sort(out, function(a, b) return recipes[a].name < recipes[b].name end)
+    return out
+end
+
+function ns.Services()
+    if ns.servicesCache then return ns.servicesCache end
+    local db, c = ns.DB(), ns.CharDB()
+    local s = db.services
+    local out = { recipes = {}, custom = {} }
+    if s.portal.on then
+        local cities = {}
+        for _, city in ipairs(ns.Known.Cities()) do
+            -- A city is on when you switched it on, or by default when you know the portal.
+            local v = s.portal.cities[city]
+            if v == nil then v = ns.Known.PortalDefault(city) end
+            cities[city] = v
+        end
+        out.portal = { cities = cities, anyCity = s.portal.anyCity }
+        ns.Match.SetCities(ns.Known.Cities())
+    end
+    out.water = s.water.on
+    out.food = s.food.on
+    out.enchAny = s.enchAny.on
+    out.tailorAny = s.tailorAny.on
+    for _, group in ipairs({ "enchanting", "tailoring" }) do
+        if s[group].on then
+            for _, id in ipairs(ns.VisibleRecipes(group)) do
+                local r = c.recipes[group][id]
+                if ns.RecipeOn(group, id, r.name) then
+                    local entry = { id = id, group = group, label = RecipeLabel(group, r.name), spell = id, item = r.item }
+                    local keys = db.recipeKeys[id]
+                    if keys and strtrim(keys) ~= "" then
+                        entry.rules = ns.Match.RulesFromText(keys)
+                    elseif group == "enchanting" then
+                        entry.rules = ns.Match.EnchantRules(r.name)
+                        if not entry.rules then entry.phrase = ns.Match.ItemPhrase(r.name) end
+                    else
+                        entry.phrase = ns.Match.ItemPhrase(r.name)
+                    end
+                    out.recipes[#out.recipes + 1] = entry
+                end
+            end
+        end
+    end
+    if s.custom.on then
+        for i, cs in ipairs(db.custom) do
+            if cs.on ~= false and cs.keys and cs.keys ~= "" then
+                out.custom[#out.custom + 1] = { index = i, label = cs.label or ("Custom " .. i), rules = ns.Match.RulesFromText(cs.keys) }
+            end
+        end
+    end
+    ns.Match.SetWords(db.askWords, db.ignoreWords)
+    ns.servicesCache = out
+    return out
+end
+
+-- Does this service send an invite?
+local function GroupInvites(group)
+    local s = ns.DB().services
+    if group == "portal" then return s.portal.invite end
+    local g = s[group]
+    return g and g.invite
+end
+
+-- Requests -----------------------------------------------------------------
+
+ns.requests = {}       -- newest first: { key, name, full, guid, class, source, text, found, time, status }
+local byKey = {}
+local lastInvite = {}  -- [name] = time of our last invite
+
+local function ShortName(full) return Ambiguate(full, "none") end
+
+local function ClassOf(guid)
+    if type(guid) ~= "string" or guid == "" or issecretvalue(guid) then return end
+    local ok, _, class = pcall(GetPlayerInfoByGUID, guid)
+    if ok and type(class) == "string" and not issecretvalue(class) then return class end
+end
+
+function ns.InGroup(name)
+    return UnitInParty(name) or UnitInRaid(name)
+end
+
+local function SetStatus(req, status)
+    req.status = status
+    ns.Changed()
+end
+
+function ns.FindRequest(name)
+    return byKey[(name or ""):lower()]
+end
+
+local function Trim()
+    local cutoff = time() - ns.DB().keepMinutes * 60
+    for i = #ns.requests, 1, -1 do
+        local r = ns.requests[i]
+        if i > MAX_REQUESTS or (r.time < cutoff and not ns.InGroup(r.name)) then
+            byKey[r.key] = nil
+            table.remove(ns.requests, i)
+        end
+    end
+end
+
+function ns.RemoveRequest(req)
+    for i, r in ipairs(ns.requests) do
+        if r == req then table.remove(ns.requests, i) break end
+    end
+    byKey[req.key] = nil
+    ns.Changed()
+end
+
+function ns.ClearRequests()
+    wipe(ns.requests)
+    wipe(byKey)
+    ns.Changed()
+end
+
+-- Invites ------------------------------------------------------------------
+
+local function CanInviteNow()
+    if not IsInGroup() then return true end
+    if not (UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")) then return false, "Not leader" end
+    if not IsInRaid() and GetNumGroupMembers() >= 5 then
+        if ns.DB().convertToRaid and UnitIsGroupLeader("player") then
+            local convert = (C_PartyInfo and C_PartyInfo.ConvertToRaid) or ConvertToRaid
+            if convert and pcall(convert) then return true end
+        end
+        return false, "Group full"
+    end
+    if IsInRaid() and GetNumGroupMembers() >= 40 then return false, "Raid full" end
+    return true
+end
+
+-- Sends the invite. `byHand` is true for the panel button.
+function ns.Invite(req, byHand)
+    if ns.InGroup(req.name) then return SetStatus(req, "In group") end
+    local ok, why = CanInviteNow()
+    if not ok then return SetStatus(req, why) end
+    local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
+    ns.inviting = req.name
+    local called, err = pcall(invite, req.full)
+    ns.inviting = nil
+    if not called then
+        ns.Debug("invite error: %s", tostring(err))
+        return SetStatus(req, "Error")
+    end
+    lastInvite[req.key] = time()
+    req.invited = time()
+    SetStatus(req, "Invited")
+end
+
+local function AutoInvite(req)
+    local db = ns.DB()
+    if not db.autoInvite or db.clickInvite then return end
+    local wants = false
+    for _, f in ipairs(req.found) do
+        if GroupInvites(f.group) then wants = true end
+    end
+    if not wants then return end
+    if ns.InGroup(req.name) then return SetStatus(req, "In group") end
+    local last = lastInvite[req.key]
+    if last and time() - last < db.cooldown then return end
+    ns.Invite(req, false)
+end
+
+-- Chat ---------------------------------------------------------------------
+
+local function ChannelName(channelString, baseName)
+    local name = type(baseName) == "string" and baseName ~= "" and baseName or nil
+    if not name and type(channelString) == "string" then
+        name = channelString:gsub("^%d+%.%s*", "")
+    end
+    if not name then return end
+    -- "Trade - City" and "General - Elwynn Forest" are one channel each.
+    name = name:gsub("%s+%-%s+.*$", "")
+    return name
+end
+
+function ns.SourceOn(source, channel)
+    local db = ns.DB()
+    if source == "CHANNEL" then
+        if not channel then return false end
+        local v = db.channels[channel]
+        if v == nil then
+            v = not CHANNEL_DEFAULT_OFF[channel]
+            db.channels[channel] = v
+            ns.Changed()
+        end
+        return v
+    end
+    return db.sources[source] == true
+end
+
+local function SourceLabel(source, channel)
+    if source == "CHANNEL" then return channel or "Channel" end
+    for _, s in ipairs(ns.FIXED_SOURCES) do
+        if s.key == source then return s.label end
+    end
+    return source
+end
+
+local function Merge(req, found)
+    local have = {}
+    for _, f in ipairs(req.found) do have[f.id] = true end
+    for _, f in ipairs(found) do
+        if not have[f.id] then req.found[#req.found + 1] = f end
+    end
+end
+
+function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, _, _, guid)
+    local db = ns.DB()
+    if not (db and db.enabled) then return end
+    -- In Forever the game can hide chat from addons (a "secret" value). Never touch those.
+    if issecretvalue and (issecretvalue(text) or issecretvalue(sender)) then return end
+    if type(text) ~= "string" or type(sender) ~= "string" or sender == "" then return end
+    local source = ns.CHAT_EVENTS[event]
+    if not source then return end
+    if db.skipInstances and IsInInstance() then return end
+    local channel = source == "CHANNEL" and ChannelName(channelString, baseName) or nil
+    if not ns.SourceOn(source, channel) then return end
+    local name = ShortName(sender)
+    if name == UnitName("player") then return end
+
+    local line = ns.Match.Read(text)
+    local services = ns.Services()
+    if ns.Match.Ignored(line) then return end
+    if db.requireAsk and source ~= "WHISPER" and not ns.Match.Asking(line) then return end
+    local found = ns.Match.Find(line, services)
+    if #found == 0 then return end
+
+    local key = name:lower()
+    local req = byKey[key]
+    local isNew = not req
+    if req then
+        Merge(req, found)
+        req.text, req.time, req.source = text, time(), SourceLabel(source, channel)
+        -- Move it to the top.
+        for i, r in ipairs(ns.requests) do
+            if r == req then table.remove(ns.requests, i) break end
+        end
+        table.insert(ns.requests, 1, req)
+    else
+        req = { key = key, name = name, full = sender, found = found, text = text, time = time(),
+            source = SourceLabel(source, channel), status = "New" }
+        byKey[key] = req
+        table.insert(ns.requests, 1, req)
+    end
+    if not req.guid and type(guid) == "string" and not issecretvalue(guid) then
+        req.guid = guid
+        req.class = ClassOf(guid)
+    end
+    if ns.InGroup(name) then req.status = "In group" end
+    if ns.UpdateLevels then pcall(ns.UpdateLevels) end
+    Trim()
+    AutoInvite(req)
+    if isNew then
+        if db.sound then PlaySound(SOUNDKIT and SOUNDKIT.TELL_MESSAGE or 3081, "Master") end
+        if db.showOnRequest and ns.ShowPanel then ns.ShowPanel(true) end
+    end
+    ns.Changed()
+end
+
+-- What the game says back about an invite: declined, already grouped, joined.
+local systemPatterns
+local function Pattern(fmt)
+    if type(fmt) ~= "string" then return end
+    local p = fmt:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%%s", "(.+)")
+    return "^" .. p .. "$"
+end
+
+local function BuildPatterns()
+    systemPatterns = {}
+    local list = {
+        { ERR_DECLINE_GROUP_S, "Declined" },
+        { ERR_ALREADY_IN_GROUP_S, "In a group" },
+        { ERR_JOINED_GROUP_S, "Joined" },
+        { ERR_RAID_MEMBER_ADDED_S, "Joined" },
+        { ERR_BAD_PLAYER_NAME_S, "Not found" },
+        { ERR_LEFT_GROUP_S, "Left" },
+        { ERR_RAID_MEMBER_REMOVED_S, "Left" },
+        { ERR_INVITE_PLAYER_S, "Invited" },
+    }
+    for _, e in ipairs(list) do
+        local p = Pattern(e[1])
+        if p then systemPatterns[#systemPatterns + 1] = { p, e[2] } end
+    end
+end
+
+function ns.OnSystem(text)
+    if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return end
+    if not systemPatterns then BuildPatterns() end
+    for _, e in ipairs(systemPatterns) do
+        local who = text:match(e[1])
+        if who then
+            who = who:gsub("|H.-|h%[?(.-)%]?|h", "%1")
+            local req = byKey[ShortName(who):lower()] or byKey[(who:match("^([^%-]+)") or who):lower()]
+            if req then
+                req.status = e[2]
+                if e[2] == "Joined" then req.joined = time() end
+                ns.Changed()
+            end
+            return
+        end
+    end
+end
+
+-- If the game blocks our invite (it wants a key press or click behind it),
+-- switch to invite-by-button and say so once.
+local function OnBlocked(addon, func)
+    if addon ~= ADDON then return end
+    if type(func) == "string" and func:lower():find("invite") then
+        local db = ns.DB()
+        if not db.clickInvite then
+            db.clickInvite = true
+            ns.Print("The game blocked an automatic invite. Switched to invite by button: click Invite in the panel.")
+            ns.Changed()
+        end
+    end
+end
+
+-- Events ---------------------------------------------------------------------
+
+local events = CreateFrame("Frame")
+events:RegisterEvent("ADDON_LOADED")
+events:RegisterEvent("CHAT_MSG_SYSTEM")
+events:RegisterEvent("GROUP_ROSTER_UPDATE")
+events:RegisterEvent("ADDON_ACTION_BLOCKED")
+events:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+for event in pairs(ns.CHAT_EVENTS) do events:RegisterEvent(event) end
+events:SetScript("OnEvent", function(_, event, ...)
+    if event == "ADDON_LOADED" then
+        if ... == ADDON then
+            InitDB()
+            if ns.BuildMinimap then ns.BuildMinimap() end
+        end
+    elseif ns.CHAT_EVENTS[event] then
+        if not OKSServicesDB then return end
+        local ok, err = pcall(ns.OnChat, event, ...)
+        if not ok then ns.Debug("chat error: %s", tostring(err)) end
+    elseif event == "CHAT_MSG_SYSTEM" then
+        pcall(ns.OnSystem, ...)
+    elseif event == "GROUP_ROSTER_UPDATE" then
+        for _, r in ipairs(ns.requests) do
+            if ns.InGroup(r.name) then
+                if r.status ~= "Joined" and r.status ~= "In group" then r.status = "Joined" end
+            elseif r.status == "Joined" or r.status == "In group" then
+                r.status = "Left"
+            end
+        end
+        ns.Changed()
+    else
+        OnBlocked(...)
+    end
+end)
+
+-- Slash command --------------------------------------------------------------
+
+local function Toggle(key, label)
+    local db = ns.DB()
+    db[key] = not db[key]
+    ns.Print("%s %s.", label, db[key] and "on" or "off")
+    ns.Changed()
+end
+
+SLASH_OKSSERVICES1 = "/svc"
+SLASH_OKSSERVICES2 = "/oksservices"
+SlashCmdList.OKSSERVICES = function(msg)
+    msg = strtrim((msg or ""):lower())
+    if msg == "on" or msg == "off" then
+        ns.DB().enabled = msg == "on"
+        ns.Print("Chat scan %s.", msg)
+        ns.Changed()
+    elseif msg == "invite" then
+        Toggle("autoInvite", "Auto-invite")
+    elseif msg == "clear" then
+        ns.ClearRequests()
+    elseif msg == "options" or msg == "config" then
+        if ns.ShowTab then ns.ShowPanel(); ns.ShowTab(3) end
+    elseif msg == "side" or msg == "list" then
+        if ns.ToggleTracker then ns.ToggleTracker() end
+    elseif msg == "minimap" then
+        local on = not ns.DB().buttonOnMinimap
+        if ns.SetButtonOnMinimap then ns.SetButtonOnMinimap(on) end
+        if on and ns.ShowMinimapButton then ns.ShowMinimapButton(true) end
+        ns.Print(on and "OKS button is on the minimap now. /svc minimap again puts it back." or "OKS button floats free again.")
+    elseif msg == "lock" then
+        local on = not ns.DB().trackerLocked
+        if ns.SetTrackerLocked then ns.SetTrackerLocked(on) end
+        ns.Print(on and "Side list locked." or "Side list unlocked.")
+    elseif msg == "services" then
+        if ns.ShowTab then ns.ShowPanel(); ns.ShowTab(2) end
+    elseif msg == "debug" then
+        Toggle("debug", "Debug")
+    elseif msg:find("^test ") then
+        -- Try a line without waiting for someone to say it: /svc test LF port to IF
+        local text = msg:sub(6)
+        local line = ns.Match.Read(text)
+        local found = ns.Match.Find(line, ns.Services())
+        local labels = {}
+        for _, f in ipairs(found) do labels[#labels + 1] = f.label end
+        ns.Print("ask word: %s, ignored: %s, matches: %s", tostring(ns.Match.Asking(line)),
+            tostring(ns.Match.Ignored(line)), #labels > 0 and table.concat(labels, ", ") or "none")
+    elseif msg == "help" then
+        ns.Print("/svc opens the panel. /svc on|off scans chat or stops. /svc invite turns auto-invite on or off. /svc minimap puts the OKS button on the minimap or back. /svc lock locks the side list. /svc side shows or hides the side list (also left-click the OKS button; right-click it opens this window). /svc services, /svc options open those tabs. /svc clear empties the list. /svc test <text> shows what a chat line would match.")
+    else
+        if ns.TogglePanel then ns.TogglePanel() end
+    end
+end
+
+-- The addon list button on the minimap (compartment): left side list, right full window.
+function OKSServices_OnCompartmentClick(_, mouse)
+    if ns.Click then ns.Click(mouse) elseif ns.TogglePanel then ns.TogglePanel() end
+end

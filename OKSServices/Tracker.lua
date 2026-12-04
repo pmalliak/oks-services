@@ -1,0 +1,421 @@
+-- Tracker.lua: the side list. A narrow list of requests you can keep open at
+-- the edge of the screen while you play, like the quest tracker.
+local ADDON, ns = ...
+
+local W, H = 280, 380
+local MIN_W, MIN_H, MAX_W, MAX_H = 230, 150, 520, 1000
+local ROW_H, ROW_GAP, ROW_MAX = 70, 3, 16
+local HEADER_H = 20
+local BTN_H = 18
+
+local frame
+local rows = {}
+local crows = {}           -- one-line rows for the compact view
+local CROW_H, CROW_MAX = 30, 30   -- CROW_H follows db.lineHeight (default 30)
+local CROW_GAP = 3
+local compact = false
+local offset = 0
+local visible = 4
+
+local S = ns.Style
+local Text = S.Text
+
+local function Hex(hex)
+    hex = hex or "ffffffff"
+    return tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255, tonumber(hex:sub(7, 8), 16) / 255
+end
+
+local function Btn(parent, label, width, onClick, tip)
+    return S.Button(parent, label, width, BTN_H, onClick, tip)
+end
+
+local function SavePlace()
+    local db = ns.DB()
+    local p, _, rp, x, y = frame:GetPoint()
+    db.trackerPos = { p, rp, x, y }
+    db.trackerSize = { math.floor(frame:GetWidth() + 0.5), math.floor(frame:GetHeight() + 0.5) }
+end
+
+-- Locks or unlocks the side list: no dragging the title, no resize grip.
+function ns.SetTrackerLocked(on)
+    ns.DB().trackerLocked = on and true or false
+    if not frame then return end
+    if frame.grip then frame.grip:SetShown(not on) end
+    if frame.lock and frame.lock.icon then frame.lock.icon:SetAlpha(on and 1 or 0.35) end
+end
+
+local function BuildRow(i)
+    local row = CreateFrame("Frame", nil, frame, S.TEMPLATE)
+    row:SetHeight(ROW_H)
+    row:SetPoint("TOPLEFT", 4, -HEADER_H - 3 - (i - 1) * (ROW_H + ROW_GAP))
+    row:SetPoint("RIGHT", frame, "RIGHT", -4, 0)
+    S.Flat(row)
+    S.Edge(row, { 0.12, 0.125, 0.135, 1 })
+    row:EnableMouse(true)
+
+    -- A strip on the left in the player's class colour.
+    row.accent = row:CreateTexture(nil, "ARTWORK")
+    row.accent:SetPoint("TOPLEFT", 1, -1)
+    row.accent:SetPoint("BOTTOMLEFT", 1, 1)
+    row.accent:SetWidth(2)
+    row.hover = row:CreateTexture(nil, "HIGHLIGHT")
+    row.hover:SetPoint("TOPLEFT", 1, -1)
+    row.hover:SetPoint("BOTTOMRIGHT", -1, 1)
+    row.hover:SetColorTexture(1, 1, 1, 0.05)
+
+    row.name = Text(row, "GameFontNormalSmall")
+    row.name:SetPoint("TOPLEFT", 10, -6)
+    row.status = Text(row, "GameFontHighlightSmall", "RIGHT")
+    row.status:SetPoint("TOPRIGHT", -6, -6)
+    row.name:SetPoint("RIGHT", row.status, "LEFT", -6, 0)
+    row.wants = Text(row, "GameFontHighlightSmall")
+    row.wants:SetPoint("TOPLEFT", 10, -20)
+    row.wants:SetPoint("RIGHT", -6, 0)
+    row.wants:SetTextColor(1, 0.82, 0)
+    row.msg = Text(row, "GameFontHighlightSmall")
+    row.msg:SetPoint("TOPLEFT", 10, -33)
+    row.msg:SetPoint("RIGHT", -6, 0)
+    row.msg:SetTextColor(0.65, 0.65, 0.65)
+
+    -- Buttons along the bottom, sharing the width.
+    row.invite = Btn(row, "Invite", 60, function()
+        if not row.req then return end
+        if ns.InGroup(row.req.name) then ns.UI.Kick(row.req) else ns.Invite(row.req, true) end
+    end)
+    row.whisper = Btn(row, "Whisper", 60, function() if row.req then ns.UI.Whisper(row.req) end end,
+        "Puts your whisper line in the chat box; press Enter to send.")
+    row.thanks = Btn(row, "Thanks", 60, function() if row.req then ns.UI.Thank(row.req) end end,
+        "Whispers your thank-you line (set it in Options).")
+    row.remove = Btn(row, "x", 20, function() if row.req then ns.RemoveRequest(row.req) end end, "Remove this request.")
+    row.remove:SetPoint("BOTTOMRIGHT", -5, 5)
+    row.invite:SetPoint("BOTTOMLEFT", 9, 5)
+    row.whisper:SetPoint("LEFT", row.invite, "RIGHT", 2, 0)
+    row.thanks:SetPoint("LEFT", row.whisper, "RIGHT", 2, 0)
+
+    row:SetScript("OnEnter", function(self)
+        local r = self.req
+        if not r then return end
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetText(r.name, 1, 1, 1)
+        GameTooltip:AddLine(r.text, nil, nil, nil, true)
+        GameTooltip:AddLine(r.source .. ", " .. ns.UI.Ago(r.time) .. " ago", 0.6, 0.6, 0.6)
+        if not r.level then GameTooltip:AddLine("Click to look up their level (/who).", 0.6, 0.6, 0.6) end
+        GameTooltip:Show()
+    end)
+    row:SetScript("OnMouseUp", function(self) if self.req then ns.Who(self.req) end end)
+    row:SetScript("OnLeave", GameTooltip_Hide)
+    return row
+end
+
+-- The three main buttons stretch with the list's width.
+local function LayoutButtons(row)
+    local width = (row:GetWidth() or (W - 12)) - 9 - 5 - 20 - 2 * 3
+    local each = math.max(44, math.floor(width / 3))
+    row.invite:SetWidth(each)
+    row.whisper:SetWidth(each)
+    row.thanks:SetWidth(each)
+end
+
+-- Compact view: one line per request with small buttons at the end. Used when
+-- you pick it, or (auto) when the list is wide and short, like a chat box.
+local function BuildCompactRow(i)
+    local row = CreateFrame("Frame", nil, frame, S.TEMPLATE)
+    row.index = i
+    S.Flat(row)
+    S.Edge(row, { 0.12, 0.125, 0.135, 1 })
+    row:EnableMouse(true)
+    row.accent = row:CreateTexture(nil, "ARTWORK")
+    row.accent:SetPoint("TOPLEFT", 1, -1)
+    row.accent:SetPoint("BOTTOMLEFT", 1, 1)
+    row.accent:SetWidth(2)
+    row.hover = row:CreateTexture(nil, "HIGHLIGHT")
+    row.hover:SetPoint("TOPLEFT", 1, -1)
+    row.hover:SetPoint("BOTTOMRIGHT", -1, 1)
+    row.hover:SetColorTexture(1, 1, 1, 0.05)
+    local function B(label, w, fn, tip) return S.Button(row, label, w, 20, fn, tip) end
+    row.remove = B("x", 22, function() if row.req then ns.RemoveRequest(row.req) end end, "Remove this request.")
+    row.remove:SetPoint("RIGHT", -5, 0)
+    row.thanks = B("Thanks", 52, function() if row.req then ns.UI.Thank(row.req) end end, "Whispers your thank-you line.")
+    row.thanks:SetPoint("RIGHT", row.remove, "LEFT", -3, 0)
+    row.whisper = B("W", 26, function() if row.req then ns.UI.Whisper(row.req) end end, "Puts your whisper line in the chat box.")
+    row.whisper:SetPoint("RIGHT", row.thanks, "LEFT", -3, 0)
+    row.invite = B("Invite", 48, function()
+        if not row.req then return end
+        if ns.InGroup(row.req.name) then ns.UI.Kick(row.req) else ns.Invite(row.req, true) end
+    end)
+    row.invite:SetPoint("RIGHT", row.whisper, "LEFT", -3, 0)
+    row.status = Text(row, "GameFontHighlightSmall", "RIGHT")
+    row.status:SetPoint("RIGHT", row.invite, "LEFT", -6, 0)
+    row.status:SetWidth(56)
+    row.line = Text(row, "GameFontHighlight")
+    row.line:SetPoint("LEFT", 9, 0)
+    row.line:SetPoint("RIGHT", row.status, "LEFT", -4, 0)
+    row:SetScript("OnEnter", function(self)
+        local r = self.req
+        if not r then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(r.name, 1, 1, 1)
+        GameTooltip:AddLine(r.text, nil, nil, nil, true)
+        GameTooltip:AddLine(r.source .. ", " .. ns.UI.Ago(r.time) .. " ago", 0.6, 0.6, 0.6)
+        if not r.level then GameTooltip:AddLine("Click to look up their level (/who).", 0.6, 0.6, 0.6) end
+        GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", GameTooltip_Hide)
+    row:SetScript("OnMouseUp", function(self) if self.req then ns.Who(self.req) end end)
+    return row
+end
+
+local function IsCompact()
+    local mode = ns.DB().trackerMode or "auto"
+    if mode == "compact" then return true end
+    if mode == "full" then return false end
+    local w, h = frame:GetWidth() or W, frame:GetHeight() or H
+    return w >= h * 1.3
+end
+
+-- Places the one-line rows for the current line height; buttons scale with it.
+local function LayoutCompact()
+    CROW_H = math.max(20, math.min(44, tonumber(ns.DB().lineHeight) or 30))
+    local bh = math.max(16, math.min(26, CROW_H - 8))
+    for i, row in ipairs(crows) do
+        row:ClearAllPoints()
+        row:SetHeight(CROW_H)
+        row:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -HEADER_H - 4 - (i - 1) * (CROW_H + CROW_GAP))
+        row:SetPoint("RIGHT", frame, "RIGHT", -4, 0)
+        for _, b in ipairs({ row.remove, row.thanks, row.whisper, row.invite }) do b:SetHeight(bh) end
+    end
+end
+
+function ns.SetLineHeight(v)
+    ns.DB().lineHeight = math.max(20, math.min(44, tonumber(v) or 30))
+    if frame then LayoutCompact(); frame:GetScript("OnSizeChanged")() end
+end
+
+local function Fit()
+    local h = frame:GetHeight() or H
+    compact = IsCompact()
+    if compact then
+        visible = math.max(1, math.min(CROW_MAX, math.floor((h - HEADER_H - 16) / (CROW_H + CROW_GAP))))
+    else
+        visible = math.max(1, math.min(ROW_MAX, math.floor((h - HEADER_H - 18) / (ROW_H + ROW_GAP))))
+    end
+    for _, row in ipairs(rows) do LayoutButtons(row) end
+    if frame.mode then
+        local m = ns.DB().trackerMode or "auto"
+        frame.mode:SetText(m == "auto" and "Auto" or (m == "compact" and "Lines" or "Cards"))
+    end
+end
+
+local function RenderCompact(list, colors)
+    for _, row in ipairs(rows) do row:Hide() end
+    for i, row in ipairs(crows) do
+        local req = i <= visible and list[i + offset] or nil
+        row.req = req
+        row:SetShown(req ~= nil)
+        if req then
+            local cc = ns.UI.ClassColor(req.class)
+            row.accent:SetColorTexture(Hex(cc))
+            local labels = {}
+            for _, f in ipairs(req.found) do labels[#labels + 1] = f.label end
+            local msg = req.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1")
+            row.line:SetText(("|c%s%s|r %s  |cffffd100%s|r  |cff909090%s|r"):format(cc, req.name, ns.LevelText(req),
+                table.concat(labels, ", "), msg))
+            row.status:SetText(("|c%s%s|r"):format(colors[req.status] or "ffffffff", req.status))
+            row.invite:SetText(ns.InGroup(req.name) and "Kick" or "Invite")
+        end
+    end
+end
+
+local function Render()
+    if not (frame and frame:IsShown()) then return end
+    local list = ns.requests
+    local max = math.max(0, #list - visible)
+    if offset > max then offset = max end
+    local colors = ns.UI.STATUS_COLOR
+    if compact then
+        RenderCompact(list, colors)
+    else
+        for _, row in ipairs(crows) do row:Hide() end
+    end
+    for i, row in ipairs(rows) do
+        if compact then break end
+        local req = i <= visible and list[i + offset] or nil
+        row.req = req
+        row:SetShown(req ~= nil)
+        if req then
+            local cc = ns.UI.ClassColor(req.class)
+            row.accent:SetColorTexture(Hex(cc))
+            row.name:SetText(("|c%s%s|r  %s  |cff808080%s, %s|r"):format(cc, req.name, ns.LevelText(req), req.source, ns.UI.Ago(req.time)))
+            row.status:SetText(("|c%s%s|r"):format(colors[req.status] or "ffffffff", req.status))
+            local labels = {}
+            for _, f in ipairs(req.found) do labels[#labels + 1] = f.label end
+            row.wants:SetText(table.concat(labels, ", "))
+            row.msg:SetText((req.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1")))
+            local inGroup = ns.InGroup(req.name)
+            row.invite:SetText(inGroup and "Kick" or "Invite")
+        end
+    end
+    local db = ns.DB()
+    local flag = not db.enabled and "  |cffff5555(off)|r" or ""
+    frame.title:SetText(("Services  |cff9a9a9a(%d)|r%s"):format(#list, flag))
+    if frame.inv then
+        frame.inv:SetText((db.clickInvite or not db.autoInvite) and "|cffff9933Manual|r" or "|cff66cc66Auto-inv|r")
+    end
+    frame.empty:SetShown(#list == 0)
+    frame.more:SetText(#list > visible and ("%d-%d of %d  (scroll)"):format(offset + 1, math.min(#list, offset + visible), #list) or "")
+end
+
+local function Build()
+    local db = ns.DB()
+    frame = CreateFrame("Frame", "OKSServicesTracker", UIParent, S.TEMPLATE)
+    frame:Hide()
+    local size = db.trackerSize
+    frame:SetSize(math.max(MIN_W, size and size[1] or W), math.max(MIN_H, size and size[2] or H))
+    local pos = db.trackerPos
+    if pos then
+        frame:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+    else
+        frame:SetPoint("RIGHT", UIParent, "RIGHT", -40, 80)
+    end
+    frame:SetFrameStrata("MEDIUM")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:SetResizable(true)
+    if frame.SetResizeBounds then frame:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H)
+    elseif frame.SetMinResize then frame:SetMinResize(MIN_W, MIN_H); frame:SetMaxResize(MAX_W, MAX_H) end
+    S.Flat(frame, 0.03, 0.035, 0.04, 0.8)
+    S.Shadow(frame, 6, 0.75)
+
+    -- Title bar like EllesmereUI's damage meter: dark bar, white title, grey icons.
+    local header = CreateFrame("Frame", nil, frame, S.TEMPLATE)
+    header:SetPoint("TOPLEFT", 0, 0)
+    header:SetPoint("TOPRIGHT", 0, 0)
+    header:SetHeight(HEADER_H)
+    S.Flat(header, 0.04, 0.045, 0.05, 0.95)
+    S.Edge(header, { 0, 0, 0, 0.9 })
+    header:EnableMouse(true)
+    header:RegisterForDrag("LeftButton")
+    header:SetScript("OnDragStart", function()
+        if ns.DB().trackerLocked then return end
+        frame:StartMoving()
+    end)
+    header:SetScript("OnDragStop", function() frame:StopMovingOrSizing(); SavePlace() end)
+    local icon = header:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(14, 14)
+    icon:SetPoint("LEFT", 5, 0)
+    icon:SetTexture("Interface\\Icons\\Spell_Arcane_PortalStormwind")
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    frame.title = Text(header, "GameFontHighlightSmall")
+    frame.title:SetPoint("LEFT", icon, "RIGHT", 5, 0)
+
+    local close = S.IconButton(header, "Interface\\Buttons\\UI-StopButton", function() ns.HideTracker() end,
+        "Hide the side list. The OKS button brings it back.", "Hide")
+    close:SetPoint("RIGHT", -4, 0)
+    local open = S.IconButton(header, "Interface\\Buttons\\UI-OptionsButton", function() ns.TogglePanel() end,
+        "Opens the full window with Services and Options.", "Settings")
+    open:SetPoint("RIGHT", close, "LEFT", -3, 0)
+    local clear = S.IconButton(header, "Interface\\Buttons\\UI-RefreshButton", function() ns.ClearRequests() end,
+        "Removes every request from the list.", "Clear")
+    clear:SetPoint("RIGHT", open, "LEFT", -3, 0)
+    -- Auto picks one-line rows when the list is wide and short; click to force Lines or Cards.
+    frame.mode = S.IconButton(header, "Auto", function()
+        local db = ns.DB()
+        local m = db.trackerMode or "auto"
+        db.trackerMode = (m == "auto" and "compact") or (m == "compact" and "full") or "auto"
+        Fit()
+        Render()
+    end, "Auto: one line per request when the list is wide and short, cards when it is tall. Lines: always one line. Cards: always the bigger rows.", "Row style")
+    -- Lock: stops moving and resizing. Bright when locked, faint when not.
+    frame.lock = S.IconButton(header, "Interface\\PetBattles\\PetBattle-LockIcon", function()
+        ns.SetTrackerLocked(not ns.DB().trackerLocked)
+    end, "Locked: the side list cannot be moved or resized. Click to switch.", "Lock")
+    frame.lock:SetPoint("RIGHT", clear, "LEFT", -3, 0)
+    frame.mode:SetPoint("RIGHT", frame.lock, "LEFT", -4, 0)
+    -- Click to switch auto-invite on or off (the same master switch as in Options).
+    frame.inv = S.IconButton(header, "Auto-inv", function()
+        local db = ns.DB()
+        if db.clickInvite then
+            db.clickInvite = false
+            db.autoInvite = true
+            ns.Print("Trying automatic invites again.")
+        else
+            db.autoInvite = not db.autoInvite
+            ns.Print(db.autoInvite and "Auto-invite on." or "Auto-invite off: click Invite yourself.")
+        end
+        ns.Changed()
+        Render()
+    end, "Auto-inv: people are invited as soon as they ask (for services with Auto-invite on). Manual: they are only listed and you click Invite. Click to switch.", "Invites")
+    frame.inv:SetPoint("RIGHT", frame.mode, "LEFT", -6, 0)
+    frame.title:SetPoint("RIGHT", frame.inv, "LEFT", -4, 0)
+
+    frame.empty = Text(frame, "GameFontDisableSmall", "CENTER")
+    frame.empty:SetPoint("TOPLEFT", 12, -HEADER_H - 20)
+    frame.empty:SetPoint("RIGHT", -12, 0)
+    frame.empty:SetWordWrap(true)
+    frame.empty:SetText("No requests yet.\nPeople asking for your services show up here.")
+    frame.more = Text(frame, "GameFontDisableSmall", "RIGHT")
+    frame.more:SetPoint("BOTTOMRIGHT", -22, 7)
+
+    for i = 1, ROW_MAX do rows[i] = BuildRow(i) end
+    for i = 1, CROW_MAX do crows[i] = BuildCompactRow(i) end
+    LayoutCompact()
+
+    local grip = CreateFrame("Button", nil, frame)
+    grip:SetSize(16, 16)
+    grip:SetPoint("BOTTOMRIGHT", -3, 3)
+    grip:SetFrameLevel((frame:GetFrameLevel() or 1) + 10)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOMRIGHT") end)
+    grip:SetScript("OnMouseUp", function() frame:StopMovingOrSizing(); SavePlace() end)
+    frame.grip = grip
+    ns.SetTrackerLocked(ns.DB().trackerLocked)
+
+    frame:EnableMouseWheel(true)
+    frame:SetScript("OnMouseWheel", function(_, d)
+        offset = math.max(0, offset - d)
+        Render()
+    end)
+    frame:SetScript("OnSizeChanged", function() Fit(); Render() end)
+    frame:SetScript("OnShow", function() Fit(); Render() end)
+    frame.elapsed = 0
+    frame:SetScript("OnUpdate", function(self, e)
+        self.elapsed = self.elapsed + e
+        if self.elapsed > 5 then
+            self.elapsed = 0
+            Render()
+        end
+    end)
+    Fit()
+    ns.OnChange(Render)
+end
+
+function ns.ShowTracker()
+    if not frame then Build() end
+    ns.DB().trackerShown = true
+    frame:Show()
+    Render()
+end
+
+function ns.HideTracker()
+    if frame then frame:Hide() end
+    ns.DB().trackerShown = false
+end
+
+function ns.ToggleTracker()
+    if frame and frame:IsShown() then
+        ns.HideTracker()
+    else
+        ns.DB().layout = "side"
+        ns.ShowTracker()
+    end
+end
+
+-- Back where you left it after a login or /reload.
+local boot = CreateFrame("Frame")
+boot:RegisterEvent("PLAYER_LOGIN")
+boot:SetScript("OnEvent", function()
+    local db = ns.DB()
+    if db and db.layout == "side" and db.trackerShown then ns.ShowTracker() end
+end)

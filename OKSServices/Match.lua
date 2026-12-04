@@ -1,0 +1,360 @@
+-- Match.lua: reads a chat line and works out which of your services it asks for.
+local ADDON, ns = ...
+
+local M = {}
+ns.Match = M
+
+-- Words ----------------------------------------------------------------------
+-- Every word of a chat line is lowercased and mapped to a "canon" token, so
+-- "agi", "agil" and "agility" all read as AGI. Words that are not listed stay
+-- as they are.
+
+local CANON = {}
+local function Canon(token, ...)
+    for i = 1, select("#", ...) do CANON[select(i, ...)] = token end
+end
+
+Canon("PORT", "port", "ports", "portal", "portals", "prt", "porta", "portl", "pport", "portt")
+Canon("WATER", "water", "waters", "h2o", "drink", "drinks", "wata", "watter", "wather", "woter")
+Canon("FOOD", "food", "foods", "bread", "breads", "fud")
+Canon("ENCH", "ench", "enchant", "enchants", "enchanter", "enchanters", "enchanting", "enchnt", "enchat", "enchanteur")
+Canon("TAILOR", "tailor", "tailors", "tailoring", "taylor", "tailer")
+
+-- Enchant slots.
+Canon("2H", "2h", "2hander", "2handed", "twohand", "twohanded", "2hand")
+Canon("WEAPON", "weapon", "weapons", "wep", "weap", "wpn", "1h", "mh", "1hand")
+Canon("BOOTS", "boots", "boot", "feet", "foot")
+Canon("BRACER", "bracer", "bracers", "wrist", "wrists", "bracelet", "bracelets", "bracers")
+Canon("GLOVES", "gloves", "glove", "hands", "hand", "gauntlets")
+Canon("CHEST", "chest", "robe", "chestpiece", "cheast", "chesst")
+Canon("CLOAK", "cloak", "cloack", "clok", "cape", "back")
+Canon("SHIELD", "shield", "shld", "sheild")
+Canon("NECK", "neck", "necklace", "neckle", "neckless", "necklase", "amulet", "ammy", "amu", "pendant")
+Canon("RING", "ring", "rings", "finger")
+Canon("HEAD", "head", "helm", "helmet", "hat")
+Canon("SHOULDER", "shoulder", "shoulders", "shoulderpads", "spaulders")
+Canon("LEGS", "legs", "leg", "pants", "leggings")
+Canon("BELT", "belt", "waist", "girdle")
+Canon("OFFHAND", "offhand", "oh")
+
+-- Stats and other effects.
+Canon("AGI", "agi", "agil", "agility", "agy", "agili")
+Canon("STR", "str", "stre", "stren", "strength", "strenght", "strengh")
+Canon("STAM", "sta", "stam", "stamina")
+Canon("INT", "int", "intel", "intellect", "inte", "intelect")
+Canon("SPI", "spi", "spirit", "spr", "spir")
+Canon("STATS", "stats", "stat", "allstats")
+Canon("HEALTH", "health", "hp")
+Canon("MANA", "mana", "mp")
+Canon("DEF", "def", "defense", "defence")
+Canon("HEAL", "heal", "healing", "heals")
+Canon("SP", "sp", "spell", "spellpower", "spelldamage")
+Canon("RESIST", "resist", "resistance", "resistances", "res", "resi")
+Canon("ARMOR", "armor", "armour", "protection")
+Canon("SPEED", "speed", "runspeed", "ms")
+
+-- Words that never decide what an enchant is ("Greater Agility" is asked as "agi").
+local QUALIFIER = {
+    minor = true, lesser = true, greater = true, major = true, superior = true, excellent = true,
+    mighty = true, advanced = true, power = true, enchant = true, the = true, of = true,
+}
+-- Effects that need the slot too: "agi" alone could be a cloak, boots or a weapon.
+local NEEDS_SLOT = {
+    AGI = true, STR = true, STAM = true, INT = true, SPI = true, STATS = true, HEALTH = true,
+    MANA = true, DEF = true, HEAL = true, SP = true, RESIST = true, ARMOR = true,
+}
+local SLOT = {
+    ["2h weapon"] = "2H", weapon = "WEAPON", boots = "BOOTS", bracer = "BRACER", gloves = "GLOVES",
+    chest = "CHEST", cloak = "CLOAK", shield = "SHIELD", neck = "NECK", ring = "RING", head = "HEAD",
+    shoulder = "SHOULDER", shoulders = "SHOULDER", legs = "LEGS", belt = "BELT", ["off-hand"] = "OFFHAND",
+    offhand = "OFFHAND", bracers = "BRACER", glove = "GLOVES", feet = "BOOTS", back = "CLOAK", wrist = "BRACER",
+}
+-- Every slot token: a line that names another slot is not asking for this enchant
+-- ("neck deflection" is not "Bracer - Deflection").
+local ALL_SLOTS = { "2H", "WEAPON", "BOOTS", "BRACER", "GLOVES", "CHEST", "CLOAK", "SHIELD",
+    "NECK", "RING", "HEAD", "SHOULDER", "LEGS", "BELT", "OFFHAND" }
+
+-- Portal cities. Short names that are also English words ("if") only count
+-- next to a portal word or "to": "port to if" yes, "pst if you can" no.
+local CITY_WORDS = {
+    ["Stormwind"] = { "sw", "stormwind", "storm", "stormwnd", "stromwind", "stw" },
+    ["Ironforge"] = { "if", "ironforge", "forge", "ironforg", "ifr" },
+    ["Darnassus"] = { "darn", "darna", "darnassus", "darnasus", "darnas", "darnasis", "darnassos", "darnasos", "dar" },
+    ["Orgrimmar"] = { "org", "orgri", "orgrimar", "orgrimmar", "ogri", "og", "orgr" },
+    ["Undercity"] = { "uc", "undercity", "undercit" },
+    ["Thunder Bluff"] = { "tb", "thunderbluff", "thunder", "bluff" },
+    ["Exodar"] = { "exodar", "exo" },
+    ["Silvermoon"] = { "silvermoon", "smc", "silvermon" },
+    ["Shattrath"] = { "shatt", "shattrath", "shat", "shatrath" },
+    ["Dalaran"] = { "dala", "dalaran", "dal", "dalaram" },
+    ["Theramore"] = { "theramore", "thera", "theramor" },
+    ["Stonard"] = { "stonard" },
+}
+local AMBIGUOUS = { ["if"] = true, oh = true, head = true, og = true, dar = true, dal = true, back = true, ms = true, res = true, hand = true }
+M.CITY_WORDS = CITY_WORDS
+
+-- The city a token names, for every city we know a portal to.
+local cityByWord = {}
+function M.SetCities(list)
+    wipe(cityByWord)
+    -- Every city we have words for, so "port to org" on an Alliance mage reads
+    -- as a city you do not offer, not as "no city named".
+    for city, words in pairs(CITY_WORDS) do
+        for _, w in ipairs(words) do cityByWord[w] = city end
+    end
+    for _, city in ipairs(list) do
+        local words = CITY_WORDS[city]
+        if words then
+            for _, w in ipairs(words) do cityByWord[w] = city end
+        end
+        -- A city we have no words for (new on this server): its own name and its first word.
+        local low = city:lower()
+        cityByWord[low:gsub("[^%w]", "")] = city
+        local first = low:match("^(%w+)")
+        if first and #first >= 4 then cityByWord[first] = city end
+    end
+end
+
+-- Reading a line ----------------------------------------------------------
+
+-- Turns a chat line into plain lowercased words, and collects the item and
+-- spell links in it (a link names exactly what is asked for).
+function M.Read(text)
+    local items, spells = {}, {}
+    for id in text:gmatch("|Hitem:(%d+)") do items[tonumber(id)] = true end
+    for id in text:gmatch("|Henchant:(%d+)") do spells[tonumber(id)] = true end
+    for id in text:gmatch("|Hspell:(%d+)") do spells[tonumber(id)] = true end
+    for id in text:gmatch("|Htrade:[^:]*:(%d+)") do spells[tonumber(id)] = true end
+    local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", "")
+    plain = plain:gsub("|T.-|t", ""):gsub("{.-}", " ")
+    local low = plain:lower()
+    low = low:gsub("two[%s%-]?hand[a-z]*", "2h"):gsub("2[%s%-]hand[a-z]*", "2h")
+    low = low:gsub("thunder%s+bluff", "thunderbluff"):gsub("spell%s+power", "spellpower")
+    low = low:gsub("run%s+speed", "runspeed"):gsub("all%s+stats", "allstats")
+    -- "15agi" reads as "15 agi"; "2h" stays one word.
+    low = low:gsub("(%d)(%a%a+)", "%1 %2")
+    local words, canon = {}, {}
+    for w in low:gmatch("[%w']+") do
+        w = w:gsub("'", "")
+        if w ~= "" then
+            words[#words + 1] = w
+            canon[#canon + 1] = CANON[w] or w
+        end
+    end
+    local set = {}
+    for i, c in ipairs(canon) do
+        -- An ambiguous short word counts only next to a portal word, "to" or "for".
+        local w = words[i]
+        if not AMBIGUOUS[w] or (canon[i - 1] == "PORT" or words[i - 1] == "to" or words[i - 1] == "for"
+            or canon[i + 1] == "PORT" or NEEDS_SLOT[canon[i + 1] or ""]
+            or NEEDS_SLOT[canon[i - 1] or ""]) then
+            set[c] = true
+            set[w] = true
+        end
+    end
+    return {
+        raw = text, plain = plain, low = " " .. table.concat(words, " ") .. " ",
+        words = words, canon = canon, set = set, items = items, spells = spells,
+        question = plain:find("?", 1, true) ~= nil,
+    }
+end
+
+local function Has(line, token) return line.set[token] == true end
+
+-- A rule is a list of tokens that must all be in the line (and optionally a list
+-- that must not be). A phrase like "2h agi" makes the rule { "2H", "AGI" }.
+local function RuleFromPhrase(phrase)
+    local rule = {}
+    local low = phrase:lower():gsub("two[%s%-]?hand[a-z]*", "2h")
+    low = low:gsub("(%d)(%a%a+)", "%1 %2")
+    for w in low:gmatch("[%w']+") do
+        w = w:gsub("'", "")
+        if w ~= "" then rule[#rule + 1] = CANON[w] or w end
+    end
+    return #rule > 0 and rule or nil
+end
+
+function M.RulesFromText(text)
+    local rules = {}
+    for phrase in (text or ""):gmatch("[^,;]+") do
+        local r = RuleFromPhrase(phrase)
+        if r then rules[#rules + 1] = r end
+    end
+    return rules
+end
+
+local function RuleHits(line, rule)
+    for _, t in ipairs(rule) do
+        if not Has(line, t) then return false end
+    end
+    if rule.no then
+        for _, t in ipairs(rule.no) do
+            if Has(line, t) then return false end
+        end
+    end
+    return true
+end
+
+local function AnyRule(line, rules)
+    for _, r in ipairs(rules) do
+        if RuleHits(line, r) then return true end
+    end
+    return false
+end
+
+-- Rules for an enchant, from its name: "Enchant Cloak - Greater Agility" is
+-- asked as "cloak agi"; "Enchant Weapon - Crusader" just as "crusader".
+function M.EnchantRules(name)
+    local slotName, effect = name:match("^Enchant ([^%-]+) %- (.+)$")
+    if not slotName then return nil end
+    slotName = strtrim(slotName:lower())
+    local slot = SLOT[slotName] or CANON[slotName] or slotName:gsub("[^%w]", "")
+    local tokens, needsSlot = {}, false
+    for w in effect:lower():gmatch("[%w']+") do
+        w = w:gsub("'", "")
+        local c = CANON[w] or w
+        if not QUALIFIER[w] and c ~= slot and c ~= "WEAPON" and w ~= "skill" then
+            tokens[#tokens + 1] = c
+            if NEEDS_SLOT[c] then needsSlot = true end
+        end
+    end
+    if #tokens == 0 then tokens = { (effect:lower():gsub("[^%w]", "")) } end
+    local r = {}
+    if needsSlot then r[1] = slot end
+    for _, t in ipairs(tokens) do r[#r + 1] = t end
+    -- Not when the line names another slot. A 2H enchant may be asked as "2h weapon".
+    r.no = {}
+    for _, other in ipairs(ALL_SLOTS) do
+        if other ~= slot and not (slot == "2H" and other == "WEAPON") then r.no[#r.no + 1] = other end
+    end
+    return { r }
+end
+
+-- Ranks of the same enchant: "Minor Agility" < "Lesser" < plain < "Greater" ...
+local RANK = { minor = 1, lesser = 2, greater = 4, superior = 5, major = 6, excellent = 7, mighty = 7 }
+
+-- The family a recipe belongs to, and its rank in it. For enchants the family is
+-- slot plus effect ("cloak agility"); for crafted items the name without rank words.
+function M.Family(group, name)
+    local slotName, effect = name:match("^Enchant ([^%-]+) %- (.+)$")
+    if group == "enchanting" and not slotName then return nil end
+    local rank, words = 3, {}
+    for w in (effect or name):lower():gmatch("[%w']+") do
+        if RANK[w] then rank = RANK[w] else words[#words + 1] = w end
+    end
+    if not slotName then
+        -- Tailoring: only items whose name has a rank word share a family.
+        if rank == 3 then return nil end
+        return "item:" .. table.concat(words, " "), rank
+    end
+    return slotName:lower() .. ":" .. table.concat(words, " "), rank
+end
+
+-- Rules for a crafted item: its whole name as a phrase.
+function M.ItemPhrase(name)
+    local low = (name or ""):lower():gsub("[^%w%s]", ""):gsub("%s+", " ")
+    return " " .. strtrim(low) .. " "
+end
+
+-- Request words and ignore words ---------------------------------------------
+
+local function WordSet(text)
+    local set = {}
+    for w in (text or ""):lower():gmatch("[^,]+") do
+        w = strtrim(w)
+        if w ~= "" then set[w] = true end
+    end
+    return set
+end
+
+local askWords, ignoreWords = {}, {}
+function M.SetWords(ask, ignore)
+    askWords, ignoreWords = WordSet(ask), WordSet(ignore)
+end
+
+local function HasWordOrPhrase(line, set)
+    for w in pairs(set) do
+        if w:find(" ", 1, true) then
+            if line.low:find(" " .. w .. " ", 1, true) then return w end
+        elseif line.set[w] then
+            return w
+        end
+    end
+end
+
+-- LF2M, LFM and the like are groups looking for players, not people asking for a service.
+local function GroupAd(line)
+    for _, w in ipairs(line.words) do
+        if w:match("^lf%d+m$") or w == "lfm" then return true end
+    end
+    return false
+end
+
+-- A seller lists their menu: two or more portal cities, or portals plus food
+-- or water ("Ports SW/IF/Darn, water too"). A buyer asks for one thing.
+local function MenuAd(line)
+    local cities, seen = 0, {}
+    for _, c in ipairs(line.canon) do
+        local city = cityByWord[c]
+        if city and line.set[c] and not seen[city] then
+            seen[city] = true
+            cities = cities + 1
+        end
+    end
+    if cities >= 2 then return true end
+    return false
+end
+
+function M.Ignored(line)
+    return HasWordOrPhrase(line, ignoreWords) ~= nil or GroupAd(line) or MenuAd(line)
+end
+
+function M.Asking(line)
+    return line.question or HasWordOrPhrase(line, askWords) ~= nil
+end
+
+-- The match ------------------------------------------------------------------
+
+-- Returns the list of services the line asks for, each { id, label, group }.
+-- `services` is the table ns.Services() builds from your settings.
+function M.Find(line, services)
+    local found = {}
+    local function Add(id, label, group) found[#found + 1] = { id = id, label = label, group = group } end
+
+    if services.portal and Has(line, "PORT") then
+        local any = false
+        local seen = {}
+        for _, c in ipairs(line.canon) do
+            local city = cityByWord[c]
+            if city and line.set[c] and not seen[city] then
+                seen[city] = true
+                any = true
+                if services.portal.cities[city] then Add("portal:" .. city, "Portal: " .. city, "portal") end
+            end
+        end
+        if not any and services.portal.anyCity then Add("portal:any", "Portal (no city named)", "portal") end
+    end
+    if services.water and Has(line, "WATER") then Add("water", "Water", "water") end
+    if services.food and Has(line, "FOOD") then Add("food", "Food", "food") end
+
+    local crafted = false
+    for _, r in ipairs(services.recipes) do
+        local hit = (r.spell and line.spells[r.spell]) or (r.item and line.items[r.item])
+            or (r.rules and AnyRule(line, r.rules))
+            or (r.phrase and #r.phrase > 4 and line.low:find(r.phrase, 1, true))
+        if hit then
+            crafted = true
+            Add("recipe:" .. r.id, r.label, r.group)
+        end
+    end
+    for _, c in ipairs(services.custom) do
+        if c.rules and AnyRule(line, c.rules) then Add("custom:" .. c.index, c.label, "custom") end
+    end
+    -- "LF enchanter" in general, but not "LF enchant neck deflection" when you have
+    -- no neck enchant: a line that names a slot asks for that slot.
+    local namesSlot = false
+    for _, slot in ipairs(ALL_SLOTS) do if Has(line, slot) then namesSlot = true end end
+    if services.enchAny and Has(line, "ENCH") and not crafted and not namesSlot then Add("enchAny", "Enchanter", "enchAny") end
+    if services.tailorAny and Has(line, "TAILOR") and not crafted then Add("tailorAny", "Tailor", "tailorAny") end
+    return found
+end
