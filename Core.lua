@@ -63,6 +63,7 @@ local DEFAULTS = {
         custom = { on = true, invite = true },
     },
     collapsed = { enchanting = true, tailoring = true },  -- recipe lists folded on the Services tab
+    serviceKeys = {},        -- [portal|water|food] = your extra words, comma separated
     recipeOff = {},          -- [recipeID] = true when you switched a recipe off
     recipeOn = {},           -- [recipeID] = true when you switched on one that starts off (rods, oils)
     recipeKeys = {},         -- [recipeID] = "your own words, comma separated"
@@ -202,6 +203,11 @@ function ns.Services()
     end
     out.water = s.water.on
     out.food = s.food.on
+    -- Your extra words for portals, water and food (Services tab, Words).
+    local extra = db.serviceKeys or {}
+    out.portalRules = extra.portal and ns.Match.RulesFromText(extra.portal) or nil
+    out.waterRules = extra.water and ns.Match.RulesFromText(extra.water) or nil
+    out.foodRules = extra.food and ns.Match.RulesFromText(extra.food) or nil
     out.enchAny = s.enchAny.on
     out.tailorAny = s.tailorAny.on
     for _, group in ipairs({ "enchanting", "tailoring" }) do

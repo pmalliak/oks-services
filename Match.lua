@@ -14,9 +14,10 @@ local function Canon(token, ...)
     for i = 1, select("#", ...) do CANON[select(i, ...)] = token end
 end
 
-Canon("PORT", "port", "ports", "portal", "portals", "prt", "porta", "portl", "pport", "portt")
-Canon("WATER", "water", "waters", "h2o", "drink", "drinks", "wata", "watter", "wather", "woter")
-Canon("FOOD", "food", "foods", "bread", "breads", "fud")
+Canon("PORT", "port", "ports", "portal", "portals", "prt", "porta", "portl", "pport", "portt",
+    "teleport", "teleports", "tele", "tp", "tps", "telly")
+Canon("WATER", "water", "waters", "h2o", "drink", "drinks", "wata", "watter", "wather", "woter", "watr", "wtr")
+Canon("FOOD", "food", "foods", "bread", "breads", "fud", "foood", "muffin", "muffins")
 Canon("ENCH", "ench", "enchant", "enchants", "enchanter", "enchanters", "enchanting", "enchnt", "enchat", "enchanteur")
 Canon("TAILOR", "tailor", "tailors", "tailoring", "taylor", "tailer")
 
@@ -174,6 +175,14 @@ local function RuleFromPhrase(phrase)
     return #rule > 0 and rule or nil
 end
 
+-- The built-in words for a token (PORT, WATER, FOOD), sorted, for the Words popup.
+function M.WordsFor(token)
+    local out = {}
+    for w, t in pairs(CANON) do if t == token then out[#out + 1] = w end end
+    table.sort(out)
+    return table.concat(out, ", ")
+end
+
 function M.RulesFromText(text)
     local rules = {}
     for phrase in (text or ""):gmatch("[^,;]+") do
@@ -321,7 +330,8 @@ function M.Find(line, services)
     local found = {}
     local function Add(id, label, group) found[#found + 1] = { id = id, label = label, group = group } end
 
-    if services.portal and Has(line, "PORT") then
+    local function Extra(rules) return rules and #rules > 0 and AnyRule(line, rules) end
+    if services.portal and (Has(line, "PORT") or Extra(services.portalRules)) then
         local any = false
         local seen = {}
         for _, c in ipairs(line.canon) do
@@ -334,8 +344,8 @@ function M.Find(line, services)
         end
         if not any and services.portal.anyCity then Add("portal:any", "Portal (no city named)", "portal") end
     end
-    if services.water and Has(line, "WATER") then Add("water", "Water", "water") end
-    if services.food and Has(line, "FOOD") then Add("food", "Food", "food") end
+    if services.water and (Has(line, "WATER") or Extra(services.waterRules)) then Add("water", "Water", "water") end
+    if services.food and (Has(line, "FOOD") or Extra(services.foodRules)) then Add("food", "Food", "food") end
 
     local crafted = false
     for _, r in ipairs(services.recipes) do

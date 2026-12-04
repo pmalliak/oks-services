@@ -328,10 +328,21 @@ local function SvcEntries()
     local s = db.services
     local list = {}
     local function Header(text, note) list[#list + 1] = { kind = "header", text = text, note = note } end
+    local TOKEN = { portal = "PORT", water = "WATER", food = "FOOD" }
     local function Group(key, label, tip)
-        list[#list + 1] = { kind = "toggle", label = label, tip = tip,
+        local e = { kind = "toggle", label = label, tip = tip,
             get = function() return s[key].on end, set = function(v) s[key].on = v end,
             invite = function() return s[key].invite end, setInvite = function(v) s[key].invite = v end }
+        if TOKEN[key] then
+            -- Extra words on top of the built-in ones.
+            db.serviceKeys = db.serviceKeys or {}
+            e.keys = function() return db.serviceKeys[key] end
+            e.setKeys = function(v) v = strtrim(v); db.serviceKeys[key] = v ~= "" and v or nil end
+            e.auto = function() return "" end
+            e.prompt = ("Extra words for %s, comma separated, e.g. \"mage taxi, ride\". Each part needs all its words.\n\nAlready known: %s")
+                :format(label, ns.Match.WordsFor(TOKEN[key]))
+        end
+        list[#list + 1] = e
     end
 
     Header("Mage", c.isMage == false and "(this character is not a mage)" or nil)
@@ -448,7 +459,7 @@ local function BuildSvcRow(page, i)
         local e = row.entry
         if not e then return end
         local own = e.keys()
-        Ask(("Words for %s, comma separated. Each part needs all its words, e.g. \"2h agi, 25 agi\". Clear it to go back to the automatic words.")
+        Ask(e.prompt or ("Words for %s, comma separated. Each part needs all its words, e.g. \"2h agi, 25 agi\". Clear it to go back to the automatic words.")
             :format(e.label), (own and own ~= "") and own or e.auto() or "", function(v)
                 e.setKeys(v)
                 ns.Changed()

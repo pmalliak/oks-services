@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- Teleport words: "tp", "teleport", "tele" and similar now count as a portal request ("LF tp to SW").
+- Portals, Water and Food now have a **Words** button on the Services tab to add your own extra words. The popup shows the words already known.
+
 ## 0.3.0
 
 - New **Link** button on enchanting and tailoring requests: whispers the player the link of the recipe they asked for, so they can see the mats. It is greyed out (or hidden on cards) for portals, food and water.
