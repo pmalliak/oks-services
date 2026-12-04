@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.9
+
+- Choose the sound for a new request in Options: click the sound button for the next one, right-click for the previous one, and each click plays it. Sounds shared by other addons through LibSharedMedia (EllesmereUI, ElvUI and others) are listed too.
+
 ## 0.2.8
 
 First public release on CurseForge.

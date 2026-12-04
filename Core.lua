@@ -435,7 +435,9 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
     Trim()
     AutoInvite(req)
     if isNew then
-        if db.sound then PlaySound(SOUNDKIT and SOUNDKIT.TELL_MESSAGE or 3081, "Master") end
+        if db.sound then
+            if ns.PlayAlert then ns.PlayAlert() else PlaySound(SOUNDKIT and SOUNDKIT.TELL_MESSAGE or 3081, "Master") end
+        end
         if db.showOnRequest and ns.ShowPanel then ns.ShowPanel(true) end
     end
     ns.Changed()

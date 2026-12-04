@@ -638,6 +638,18 @@ local function BuildOptionsPage(parent)
     Opt("thankKick", "Thanks also removes them from the group")
     Opt("thankRemove", "Thanks also clears the request")
     Opt("sound", "Play a sound on a new request")
+    -- Sound picker on the same line: click for the next sound, right-click for
+    -- the previous one. Each click plays it.
+    local pick = Button(page, ns.SoundName and ns.SoundName() or "Whisper", 140, nil)
+    pick.text:SetWidth(130)   -- long shared sound names end in "..."
+    pick:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    pick:SetScript("OnClick", function(self, mouse)
+        self:SetText(ns.CycleSound(mouse == "RightButton" and -1 or 1))
+    end)
+    pick:SetPoint("TOPLEFT", x + 240, y + 22 + 1)
+    Tooltip(pick, "Sound", "Left-click: next sound. Right-click: previous. Each click plays it.\n\nSounds marked LSM come from your other addons (EllesmereUI, ElvUI and others).")
+    local play = Button(page, "Play", 44, function() ns.PlayAlert() end)
+    play:SetPoint("LEFT", pick, "RIGHT", 4, 0)
     Opt("skipInstances", "Stop scanning inside dungeons and raids")
     Opt("convertToRaid", "Turn a full party into a raid to invite more")
 
