@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.5
+
+- Portal requests to the city you are standing in are skipped (in Stormwind, "LF port to SW" is ignored). Switch it off in Options: "Skip portals to the city I am in".
+
 ## 0.3.4
 
 - Link menu: when a request does not say which rank ("gloves strength" could be Minor, Lesser or Greater Strength), clicking Link opens a menu with every rank you know. Pick one, or "All of these". With only one possible recipe, Link whispers it straight away.

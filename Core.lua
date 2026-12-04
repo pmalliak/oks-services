@@ -45,6 +45,7 @@ local DEFAULTS = {
     layout = "window",       -- "side": requests show in the narrow side list (Tracker.lua)
     showOnRequest = true,    -- open the panel when a new request comes in
     sound = true,
+    skipHereCity = true,     -- skip portal requests to the city you are in
     skipInstances = true,    -- no scanning inside dungeons and raids (chat is hidden there anyway)
     convertToRaid = false,   -- turn a full party into a raid to invite more
     whisper = "Hi! Invite sent for %s, come find me.",
@@ -352,6 +353,16 @@ end
 
 -- Chat ---------------------------------------------------------------------
 
+-- The portal city you are in now (nil outside the portal cities).
+function ns.CityHere()
+    local zone = (GetRealZoneText and GetRealZoneText()) or (GetZoneText and GetZoneText()) or ""
+    if type(zone) ~= "string" or zone == "" or (issecretvalue and issecretvalue(zone)) then return nil end
+    zone = zone:lower()
+    for _, city in ipairs(ns.Known.Cities()) do
+        if zone:find(city:lower(), 1, true) then return city end
+    end
+end
+
 local function ChannelName(channelString, baseName)
     local name = type(baseName) == "string" and baseName ~= "" and baseName or nil
     if not name and type(channelString) == "string" then
@@ -413,6 +424,15 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
     if ns.Match.Ignored(line) then return end
     if db.requireAsk and source ~= "WHISPER" and not ns.Match.Asking(line) then return end
     local found = ns.Match.Find(line, services)
+    if db.skipHereCity ~= false then
+        -- Nobody needs a portal to the city you are both standing in.
+        local here = ns.CityHere()
+        if here then
+            for i = #found, 1, -1 do
+                if found[i].id == "portal:" .. here then table.remove(found, i) end
+            end
+        end
+    end
     if #found == 0 then return end
 
     local key = name:lower()

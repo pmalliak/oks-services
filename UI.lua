@@ -2,10 +2,10 @@
 -- services, tab 3 picks the chat channels and how the addon behaves.
 local ADDON, ns = ...
 
-local W, H = 740, 650
+local W, H = 740, 680
 local REQ_ROW_H, REQ_ROWS, REQ_MAX = 46, 8, 20
 local SVC_ROW_H, SVC_ROWS, SVC_MAX = 22, 16, 44
-local MIN_W, MIN_H, MAX_W, MAX_H = 680, 640, 1400, 1000
+local MIN_W, MIN_H, MAX_W, MAX_H = 680, 670, 1400, 1000
 local RUNE_OF_PORTALS = 17032
 
 local frame, pages, tabs
@@ -767,6 +767,7 @@ local function BuildOptionsPage(parent)
     Tooltip(pick, "Sound", "Left-click: next sound. Right-click: previous. Each click plays it.\n\nSounds marked LSM come from your other addons (EllesmereUI, ElvUI and others).")
     local play = Button(page, "Play", 44, function() ns.PlayAlert() end)
     play:SetPoint("LEFT", pick, "RIGHT", 4, 0)
+    Opt("skipHereCity", "Skip portals to the city I am in", "In Stormwind, \"LF port to SW\" is ignored. Other cities still count.")
     Opt("skipInstances", "Stop scanning inside dungeons and raids")
     Opt("convertToRaid", "Turn a full party into a raid to invite more")
 
