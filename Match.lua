@@ -328,7 +328,9 @@ end
 -- `services` is the table ns.Services() builds from your settings.
 function M.Find(line, services)
     local found = {}
-    local function Add(id, label, group) found[#found + 1] = { id = id, label = label, group = group } end
+    local function Add(id, label, group, spell, item)
+        found[#found + 1] = { id = id, label = label, group = group, spell = spell, item = item }
+    end
 
     local function Extra(rules) return rules and #rules > 0 and AnyRule(line, rules) end
     if services.portal and (Has(line, "PORT") or Extra(services.portalRules)) then
@@ -354,7 +356,7 @@ function M.Find(line, services)
             or (r.phrase and #r.phrase > 4 and line.low:find(r.phrase, 1, true))
         if hit then
             crafted = true
-            Add("recipe:" .. r.id, r.label, r.group)
+            Add("recipe:" .. r.id, r.label, r.group, r.spell or r.id, r.item)
         end
     end
     for _, c in ipairs(services.custom) do

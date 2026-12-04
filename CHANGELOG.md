@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+- Fixed: the Link button stayed greyed out on real recipe requests (such as "Fiery Weapon") because the request did not keep the recipe it matched.
+
 ## 0.3.2
 
 - Side list cards always show the Link button (greyed out when the request names no recipe), so it is easy to find.

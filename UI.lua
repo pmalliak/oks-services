@@ -108,6 +108,7 @@ end
 local function RecipeLinks(req)
     local out = {}
     for _, f in ipairs(req.found or {}) do
+        if not f.spell and type(f.id) == "string" then f.spell = tonumber(f.id:match("^recipe:(%d+)$")) end
         if f.spell then
             local link
             if C_TradeSkillUI and C_TradeSkillUI.GetRecipeLink then
@@ -151,7 +152,9 @@ local function Link(req)
 end
 
 local function HasLink(req)
-    for _, f in ipairs(req.found or {}) do if f.spell then return true end end
+    for _, f in ipairs(req.found or {}) do
+        if f.spell or (type(f.id) == "string" and f.id:match("^recipe:%d+$")) then return true end
+    end
     return false
 end
 
