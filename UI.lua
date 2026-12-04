@@ -104,43 +104,69 @@ local function Whisper(req)
     if ChatFrame_OpenChat then ChatFrame_OpenChat(cmd) end
 end
 
--- Clickable links for the recipes a request matched (enchants, tailoring).
-local function RecipeLinks(req)
-    local out = {}
+-- Recipe links ---------------------------------------------------------------
+
+local function RecipeLink(spell, item)
+    if C_TradeSkillUI and C_TradeSkillUI.GetRecipeLink then
+        local ok, l = pcall(C_TradeSkillUI.GetRecipeLink, spell)
+        if ok and type(l) == "string" and l ~= "" then return l end
+    end
+    local get = (C_Spell and C_Spell.GetSpellLink) or GetSpellLink
+    if get then
+        local ok, l = pcall(get, spell)
+        if ok and type(l) == "string" and l ~= "" then return l end
+    end
+    if item then
+        local ok, _, l = pcall(GetItemInfo, item)
+        if ok and type(l) == "string" then return l end
+    end
+end
+
+-- The recipes a request could mean: each recipe it matched plus every other
+-- rank of it you know (Minor, Lesser, Greater ... of Gloves - Strength).
+-- Returns { {spell, item, name, matched}, ... }, best rank first.
+local function Candidates(req)
+    local out, seen = {}, {}
+    local recipes = (ns.CharDB().recipes or {})
     for _, f in ipairs(req.found or {}) do
         if not f.spell and type(f.id) == "string" then f.spell = tonumber(f.id:match("^recipe:(%d+)$")) end
         if f.spell then
-            local link
-            if C_TradeSkillUI and C_TradeSkillUI.GetRecipeLink then
-                local ok, l = pcall(C_TradeSkillUI.GetRecipeLink, f.spell)
-                if ok and type(l) == "string" and l ~= "" then link = l end
+            local group = f.group
+            local list = recipes[group] or {}
+            local mine = list[f.spell]
+            local fam = mine and mine.name and ns.Match.Family(group, mine.name)
+            local found = {}
+            if fam then
+                for id, r in pairs(list) do
+                    local rf, rank = ns.Match.Family(group, r.name or "")
+                    if rf == fam then found[#found + 1] = { spell = id, item = r.item, name = r.name, rank = rank or 0, matched = id == f.spell } end
+                end
             end
-            if not link then
-                local get = (C_Spell and C_Spell.GetSpellLink) or GetSpellLink
-                local ok, l = pcall(get, f.spell)
-                if ok and type(l) == "string" and l ~= "" then link = l end
+            if #found == 0 then
+                found[1] = { spell = f.spell, item = f.item, name = mine and mine.name or f.label, rank = 0, matched = true }
             end
-            if not link and f.item then
-                local ok, _, l = pcall(GetItemInfo, f.item)
-                if ok and type(l) == "string" then link = l end
+            table.sort(found, function(a, b) return a.rank > b.rank end)
+            for _, c in ipairs(found) do
+                if not seen[c.spell] then seen[c.spell] = true; out[#out + 1] = c end
             end
-            if link then out[#out + 1] = link end
         end
     end
     return out
 end
 
--- Whispers them the recipe links, from your click. Several links go out in as
--- few messages as fit (255 characters each). Falls back to the chat box.
-local function Link(req)
-    local links = RecipeLinks(req)
-    if #links == 0 then return end
+-- Whispers the links, from your click. Several links go out in as few messages
+-- as fit (255 characters each). Falls back to the chat box.
+local function SendLinks(req, cands)
     local msgs, cur = {}, ""
-    for _, l in ipairs(links) do
-        if cur ~= "" and #cur + 1 + #l > 255 then msgs[#msgs + 1] = cur; cur = "" end
-        cur = cur == "" and l or (cur .. " " .. l)
+    for _, c in ipairs(cands) do
+        local l = RecipeLink(c.spell, c.item)
+        if l then
+            if cur ~= "" and #cur + 1 + #l > 255 then msgs[#msgs + 1] = cur; cur = "" end
+            cur = cur == "" and l or (cur .. " " .. l)
+        end
     end
-    msgs[#msgs + 1] = cur
+    if cur == "" and #msgs == 0 then return end
+    if cur ~= "" then msgs[#msgs + 1] = cur end
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
     for _, m in ipairs(msgs) do
         local ok = send and pcall(send, m, "WHISPER", nil, req.full)
@@ -149,6 +175,28 @@ local function Link(req)
             return
         end
     end
+end
+
+-- The Link button. One possible recipe: whispers it. Several (other ranks, or
+-- more than one recipe matched): a menu to pick one, or all of them.
+local function Link(req, owner)
+    local cands = Candidates(req)
+    if #cands == 0 then return end
+    if #cands == 1 or not (MenuUtil and MenuUtil.CreateContextMenu and owner) then
+        local pick = {}
+        for _, c in ipairs(cands) do if c.matched then pick[#pick + 1] = c end end
+        return SendLinks(req, #pick > 0 and pick or { cands[1] })
+    end
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle("Link to " .. req.name)
+        for _, c in ipairs(cands) do
+            local label = (c.name or "?"):gsub("^Enchant ", "")
+            if c.matched then label = label .. "  |cffffd100(matched)|r" end
+            root:CreateButton(label, function() SendLinks(req, { c }) end)
+        end
+        root:CreateDivider()
+        root:CreateButton("All of these", function() SendLinks(req, cands) end)
+    end)
 end
 
 local function HasLink(req)
@@ -214,9 +262,9 @@ local function BuildRequestRow(page, i)
     row.thanks = Button(row, "Thanks", 56, function() if row.req then Thank(row.req) end end)
     row.thanks:SetPoint("RIGHT", row.kick, "LEFT", -2, 0)
     Tooltip(row.thanks, "Thank you", "Whispers your thank-you line (set it in Options).")
-    row.link = Button(row, "Link", 40, function() if row.req then Link(row.req) end end)
+    row.link = Button(row, "Link", 40, function(self) if row.req then Link(row.req, self) end end)
     row.link:SetPoint("RIGHT", row.thanks, "LEFT", -2, 0)
-    Tooltip(row.link, "Link recipe", "Whispers them the link of the recipe they asked for, so they can see the mats.")
+    Tooltip(row.link, "Link recipe", "Whispers them the link of the recipe they asked for, so they can see the mats. When they did not say which rank (Minor, Greater...), a menu lets you pick one or all.")
     row.whisper = Button(row, "Whisper", 60, function() if row.req then Whisper(row.req) end end)
     row.whisper:SetPoint("RIGHT", row.link, "LEFT", -2, 0)
     row.invite = Button(row, "Invite", 50, function() if row.req then ns.Invite(row.req, true) end end)

@@ -84,7 +84,7 @@ local function BuildRow(i)
     end)
     row.whisper = Btn(row, "Whisper", 60, function() if row.req then ns.UI.Whisper(row.req) end end,
         "Puts your whisper line in the chat box; press Enter to send.")
-    row.link = Btn(row, "Link", 50, function() if row.req then ns.UI.Link(row.req) end end,
+    row.link = Btn(row, "Link", 50, function(self) if row.req then ns.UI.Link(row.req, self) end end,
         "Whispers them the link of the recipe they asked for. Greyed out when they named no recipe (portals, water, \"LF enchanter\").")
     row.thanks = Btn(row, "Thanks", 60, function() if row.req then ns.UI.Thank(row.req) end end,
         "Whispers your thank-you line (set it in Options).")
@@ -142,7 +142,7 @@ local function BuildCompactRow(i)
     row.remove:SetPoint("RIGHT", -5, 0)
     row.thanks = B("Thanks", 52, function() if row.req then ns.UI.Thank(row.req) end end, "Whispers your thank-you line.")
     row.thanks:SetPoint("RIGHT", row.remove, "LEFT", -3, 0)
-    row.link = B("Link", 36, function() if row.req then ns.UI.Link(row.req) end end, "Whispers them the link of the recipe they asked for. Greyed out when they named no recipe (portals, water, \"LF enchanter\").")
+    row.link = B("Link", 36, function(self) if row.req then ns.UI.Link(row.req, self) end end, "Whispers them the link of the recipe they asked for. Greyed out when they named no recipe (portals, water, \"LF enchanter\").")
     row.link:SetPoint("RIGHT", row.thanks, "LEFT", -3, 0)
     row.whisper = B("W", 26, function() if row.req then ns.UI.Whisper(row.req) end end, "Puts your whisper line in the chat box.")
     row.whisper:SetPoint("RIGHT", row.link, "LEFT", -3, 0)

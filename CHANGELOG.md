@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+- Link menu: when a request does not say which rank ("gloves strength" could be Minor, Lesser or Greater Strength), clicking Link opens a menu with every rank you know. Pick one, or "All of these". With only one possible recipe, Link whispers it straight away.
+
 ## 0.3.3
 
 - Fixed: the Link button stayed greyed out on real recipe requests (such as "Fiery Weapon") because the request did not keep the recipe it matched.
