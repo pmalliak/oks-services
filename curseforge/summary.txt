@@ -1,0 +1,1 @@
+Finds players asking for portals, food, water, enchants or tailoring in chat, invites them and lists every request for WoW Forever.
