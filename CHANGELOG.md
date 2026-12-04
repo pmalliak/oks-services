@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.2.8
+
+First public release.
+
+- Finds chat requests for mage portals (per city), water and food, your enchanting and tailoring recipes, "LF enchanter" / "LF tailor", and your own services.
+- Auto-invite with a switch per service and a master switch you can click in the side list header.
+- Skips sellers (LFW, WTS, portal menus) and group ads.
+- Side list with Lines and Cards views, adjustable line height, resizable and lockable.
+- OKS button you can drag anywhere or put on the minimap.
+- Invite, Whisper, Thanks and Kick buttons; requester level with a water and food rank hint.
+- Flat dark look that fits EllesmereUI.

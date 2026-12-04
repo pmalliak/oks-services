@@ -1,6 +1,6 @@
 # OKS Services
 
-A World of Warcraft: Forever addon for the One Knight Stands guild. It reads the
+A World of Warcraft: Forever addon from the One Knight Stands guild. It reads the
 chat channels you pick, finds players asking for a service you offer, invites
 them and lists each request with the original line.
 
@@ -14,11 +14,16 @@ them and lists each request with the original line.
 
 ## Install
 
-Copy the `OKSServices` folder into `World of Warcraft\_forever_\Interface\AddOns\`
-(or download a release zip and unpack it there), then `/reload`.
+Get it from CurseForge, or copy this repository's files into
+`World of Warcraft\_forever_\Interface\AddOns\OKSServices\`, then `/reload`.
 
 ## Commands
 
 `/svc` opens the window. `/svc side` shows the side list. `/svc minimap` moves
 the button to the minimap. `/svc lock` locks the side list. `/svc test <text>`
 shows what a chat line would match. `/svc help` lists the rest.
+
+## Releasing
+
+Add a new `## X.Y.Z` section at the top of CHANGELOG.md and push to main. The
+tag workflow creates tag vX.Y.Z and the CurseForge webhook builds the release.
