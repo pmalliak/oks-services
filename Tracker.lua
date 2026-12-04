@@ -84,13 +84,16 @@ local function BuildRow(i)
     end)
     row.whisper = Btn(row, "Whisper", 60, function() if row.req then ns.UI.Whisper(row.req) end end,
         "Puts your whisper line in the chat box; press Enter to send.")
+    row.link = Btn(row, "Link", 50, function() if row.req then ns.UI.Link(row.req) end end,
+        "Whispers them the link of the recipe they asked for.")
     row.thanks = Btn(row, "Thanks", 60, function() if row.req then ns.UI.Thank(row.req) end end,
         "Whispers your thank-you line (set it in Options).")
     row.remove = Btn(row, "x", 20, function() if row.req then ns.RemoveRequest(row.req) end end, "Remove this request.")
     row.remove:SetPoint("BOTTOMRIGHT", -5, 5)
     row.invite:SetPoint("BOTTOMLEFT", 9, 5)
     row.whisper:SetPoint("LEFT", row.invite, "RIGHT", 2, 0)
-    row.thanks:SetPoint("LEFT", row.whisper, "RIGHT", 2, 0)
+    row.link:SetPoint("LEFT", row.whisper, "RIGHT", 2, 0)
+    row.thanks:SetPoint("LEFT", row.link, "RIGHT", 2, 0)
 
     row:SetScript("OnEnter", function(self)
         local r = self.req
@@ -107,13 +110,17 @@ local function BuildRow(i)
     return row
 end
 
--- The three main buttons stretch with the list's width.
+-- The main buttons stretch with the list's width. Link only shows (as a
+-- fourth button) when the request names a recipe.
 local function LayoutButtons(row)
-    local width = (row:GetWidth() or (W - 12)) - 9 - 5 - 20 - 2 * 3
-    local each = math.max(44, math.floor(width / 3))
+    local n = row.hasLink and 4 or 3
+    local width = (row:GetWidth() or (W - 12)) - 9 - 5 - 20 - 2 * (n + 1)
+    local each = math.max(40, math.floor(width / n))
     row.invite:SetWidth(each)
     row.whisper:SetWidth(each)
     row.thanks:SetWidth(each)
+    row.link:SetShown(row.hasLink and true or false)
+    row.link:SetWidth(row.hasLink and each or 1)
 end
 
 -- Compact view: one line per request with small buttons at the end. Used when
@@ -137,8 +144,10 @@ local function BuildCompactRow(i)
     row.remove:SetPoint("RIGHT", -5, 0)
     row.thanks = B("Thanks", 52, function() if row.req then ns.UI.Thank(row.req) end end, "Whispers your thank-you line.")
     row.thanks:SetPoint("RIGHT", row.remove, "LEFT", -3, 0)
+    row.link = B("Link", 36, function() if row.req then ns.UI.Link(row.req) end end, "Whispers them the link of the recipe they asked for.")
+    row.link:SetPoint("RIGHT", row.thanks, "LEFT", -3, 0)
     row.whisper = B("W", 26, function() if row.req then ns.UI.Whisper(row.req) end end, "Puts your whisper line in the chat box.")
-    row.whisper:SetPoint("RIGHT", row.thanks, "LEFT", -3, 0)
+    row.whisper:SetPoint("RIGHT", row.link, "LEFT", -3, 0)
     row.invite = B("Invite", 48, function()
         if not row.req then return end
         if ns.InGroup(row.req.name) then ns.UI.Kick(row.req) else ns.Invite(row.req, true) end
@@ -182,7 +191,7 @@ local function LayoutCompact()
         row:SetHeight(CROW_H)
         row:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -HEADER_H - 4 - (i - 1) * (CROW_H + CROW_GAP))
         row:SetPoint("RIGHT", frame, "RIGHT", -4, 0)
-        for _, b in ipairs({ row.remove, row.thanks, row.whisper, row.invite }) do b:SetHeight(bh) end
+        for _, b in ipairs({ row.remove, row.thanks, row.link, row.whisper, row.invite }) do b:SetHeight(bh) end
     end
 end
 
@@ -222,6 +231,7 @@ local function RenderCompact(list, colors)
                 table.concat(labels, ", "), msg))
             row.status:SetText(("|c%s%s|r"):format(colors[req.status] or "ffffffff", req.status))
             row.invite:SetText(ns.InGroup(req.name) and "Kick" or "Invite")
+            row.link:SetEnabled(ns.UI.HasLink(req))
         end
     end
 end
@@ -253,6 +263,8 @@ local function Render()
             row.msg:SetText((req.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1")))
             local inGroup = ns.InGroup(req.name)
             row.invite:SetText(inGroup and "Kick" or "Invite")
+            local has = ns.UI.HasLink(req)
+            if has ~= row.hasLink then row.hasLink = has; LayoutButtons(row) end
         end
     end
     local db = ns.DB()

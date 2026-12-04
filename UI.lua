@@ -104,6 +104,57 @@ local function Whisper(req)
     if ChatFrame_OpenChat then ChatFrame_OpenChat(cmd) end
 end
 
+-- Clickable links for the recipes a request matched (enchants, tailoring).
+local function RecipeLinks(req)
+    local out = {}
+    for _, f in ipairs(req.found or {}) do
+        if f.spell then
+            local link
+            if C_TradeSkillUI and C_TradeSkillUI.GetRecipeLink then
+                local ok, l = pcall(C_TradeSkillUI.GetRecipeLink, f.spell)
+                if ok and type(l) == "string" and l ~= "" then link = l end
+            end
+            if not link then
+                local get = (C_Spell and C_Spell.GetSpellLink) or GetSpellLink
+                local ok, l = pcall(get, f.spell)
+                if ok and type(l) == "string" and l ~= "" then link = l end
+            end
+            if not link and f.item then
+                local ok, _, l = pcall(GetItemInfo, f.item)
+                if ok and type(l) == "string" then link = l end
+            end
+            if link then out[#out + 1] = link end
+        end
+    end
+    return out
+end
+
+-- Whispers them the recipe links, from your click. Several links go out in as
+-- few messages as fit (255 characters each). Falls back to the chat box.
+local function Link(req)
+    local links = RecipeLinks(req)
+    if #links == 0 then return end
+    local msgs, cur = {}, ""
+    for _, l in ipairs(links) do
+        if cur ~= "" and #cur + 1 + #l > 255 then msgs[#msgs + 1] = cur; cur = "" end
+        cur = cur == "" and l or (cur .. " " .. l)
+    end
+    msgs[#msgs + 1] = cur
+    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    for _, m in ipairs(msgs) do
+        local ok = send and pcall(send, m, "WHISPER", nil, req.full)
+        if not ok then
+            if ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. req.full .. " " .. m) end
+            return
+        end
+    end
+end
+
+local function HasLink(req)
+    for _, f in ipairs(req.found or {}) do if f.spell then return true end end
+    return false
+end
+
 local function Kick(req)
     local kick = (C_PartyInfo and C_PartyInfo.UninviteUnit) or UninviteUnit
     if kick then pcall(kick, req.full) end
@@ -160,8 +211,11 @@ local function BuildRequestRow(page, i)
     row.thanks = Button(row, "Thanks", 56, function() if row.req then Thank(row.req) end end)
     row.thanks:SetPoint("RIGHT", row.kick, "LEFT", -2, 0)
     Tooltip(row.thanks, "Thank you", "Whispers your thank-you line (set it in Options).")
+    row.link = Button(row, "Link", 40, function() if row.req then Link(row.req) end end)
+    row.link:SetPoint("RIGHT", row.thanks, "LEFT", -2, 0)
+    Tooltip(row.link, "Link recipe", "Whispers them the link of the recipe they asked for, so they can see the mats.")
     row.whisper = Button(row, "Whisper", 60, function() if row.req then Whisper(row.req) end end)
-    row.whisper:SetPoint("RIGHT", row.thanks, "LEFT", -2, 0)
+    row.whisper:SetPoint("RIGHT", row.link, "LEFT", -2, 0)
     row.invite = Button(row, "Invite", 50, function() if row.req then ns.Invite(row.req, true) end end)
     row.invite:SetPoint("RIGHT", row.whisper, "LEFT", -2, 0)
 
@@ -195,6 +249,7 @@ local function RenderRequests()
             local inGroup = ns.InGroup(req.name)
             row.kick:SetShown(inGroup and true or false)
             row.invite:SetEnabled(not inGroup)
+            row.link:SetEnabled(HasLink(req))
         end
     end
     page.empty:SetShown(#list == 0)
@@ -805,7 +860,7 @@ end
 -- `fromChat`: opened by a new request. Goes to the Requests tab but never
 -- steals focus from a box you are typing in.
 -- Helpers the side list (Tracker.lua) shares.
-ns.UI = { Whisper = Whisper, Kick = Kick, Thank = Thank, ClassColor = ClassColor, Ago = Ago, STATUS_COLOR = STATUS_COLOR, Tooltip = Tooltip }
+ns.UI = { Whisper = Whisper, Link = Link, HasLink = HasLink, Kick = Kick, Thank = Thank, ClassColor = ClassColor, Ago = Ago, STATUS_COLOR = STATUS_COLOR, Tooltip = Tooltip }
 
 function ns.ShowPanel(fromChat)
     -- With the side list on, new requests show there instead of opening the big window.

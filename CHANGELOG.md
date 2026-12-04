@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- New **Link** button on enchanting and tailoring requests: whispers the player the link of the recipe they asked for, so they can see the mats. It is greyed out (or hidden on cards) for portals, food and water.
+
 ## 0.2.9
 
 - Choose the sound for a new request in Options: click the sound button for the next one, right-click for the previous one, and each click plays it. Sounds shared by other addons through LibSharedMedia (EllesmereUI, ElvUI and others) are listed too.
