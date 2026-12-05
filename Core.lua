@@ -376,6 +376,27 @@ function ns.Invite(req, byHand)
     SetStatus(req, "Invited")
 end
 
+-- Asks to join their group (they are already in one). From a click only.
+function ns.RequestJoin(req)
+    local ask = (C_PartyInfo and C_PartyInfo.RequestInviteFromUnit) or RequestInviteFromUnit
+    if not ask then return SetStatus(req, "Error") end
+    local ok = pcall(ask, req.full)
+    SetStatus(req, ok and "Join asked" or "Error")
+end
+
+-- The Invite button: invite them, or ask to join their group once the game
+-- said they are already in one.
+function ns.InviteOrJoin(req)
+    if req.status == "In a group" then return ns.RequestJoin(req) end
+    ns.Invite(req, true)
+end
+
+function ns.InviteLabel(req)
+    if ns.InGroup(req.name) then return "Kick" end
+    if req.status == "In a group" then return "Join" end
+    return "Invite"
+end
+
 local function AutoInvite(req)
     local db = ns.DB()
     if not db.autoInvite or db.clickInvite then return end

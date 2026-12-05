@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.8
+
+- Invite button turns into Join when the game says the player is already in a group. Clicking it asks to join their group (their leader accepts).
+
 ## 0.3.7
 
 - "LF enchanter crusader" (or Fiery, Mongoose, Lifestealing and other named enchants) is no longer listed or invited as a general Enchanter request when you do not know that enchant. If you know it, it still matches the recipe.

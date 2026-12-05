@@ -14,7 +14,7 @@ local reqOffset, svcOffset = 0, 0
 
 local STATUS_COLOR = {
     New = "ffffffff", Invited = "ff33bbff", Joined = "ff33ff66", ["In group"] = "ff33ff66",
-    Declined = "ffff5555", ["In a group"] = "ffff9933", ["Not found"] = "ffff5555", Left = "ff999999",
+    Declined = "ffff5555", ["In a group"] = "ffff9933", ["Join asked"] = "ff33bbff", ["Not found"] = "ffff5555", Left = "ff999999",
     ["Group full"] = "ffff9933", ["Raid full"] = "ffff9933", ["Not leader"] = "ffff9933", Error = "ffff5555",
     Thanked = "ffff80ff", Greeted = "ffffd100",
 }
@@ -298,7 +298,8 @@ local function BuildRequestRow(page, i)
     Tooltip(row.link, "Link recipe", "Whispers them the link of the recipe they asked for, so they can see the mats. When they did not say which rank (Minor, Greater...), a menu lets you pick one or all.")
     row.whisper = Button(row, "Whisper", 60, function() if row.req then Whisper(row.req) end end)
     row.whisper:SetPoint("RIGHT", row.link, "LEFT", -2, 0)
-    row.invite = Button(row, "Invite", 50, function() if row.req then ns.Invite(row.req, true) end end)
+    row.invite = Button(row, "Invite", 50, function() if row.req then ns.InviteOrJoin(row.req) end end)
+    Tooltip(row.invite, "Invite", "Invites them. When they are already in a group, it says Join and asks to join theirs.")
     row.invite:SetPoint("RIGHT", row.whisper, "LEFT", -2, 0)
     row.greet = Button(row, "Hi", 30, function() if row.req then Greet(row.req) end end)
     row.greet:SetPoint("RIGHT", row.invite, "LEFT", -2, 0)
@@ -335,6 +336,7 @@ local function RenderRequests()
             local inGroup = ns.InGroup(req.name)
             row.kick:SetShown(inGroup and true or false)
             row.invite:SetEnabled(not inGroup)
+            row.invite:SetText(ns.InviteLabel(req))
             row.link:SetEnabled(HasLink(req))
         end
     end

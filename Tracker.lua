@@ -82,7 +82,7 @@ local function BuildRow(i)
         "Whispers your greeting (Options, Messages).")
     row.invite = Btn(row, "Invite", 60, function()
         if not row.req then return end
-        if ns.InGroup(row.req.name) then ns.UI.Kick(row.req) else ns.Invite(row.req, true) end
+        if ns.InGroup(row.req.name) then ns.UI.Kick(row.req) else ns.InviteOrJoin(row.req) end
     end)
     row.whisper = Btn(row, "Whisper", 60, function() if row.req then ns.UI.Whisper(row.req) end end,
         "Puts your whisper line in the chat box; press Enter to send.")
@@ -152,7 +152,7 @@ local function BuildCompactRow(i)
     row.whisper:SetPoint("RIGHT", row.link, "LEFT", -3, 0)
     row.invite = B("Invite", 48, function()
         if not row.req then return end
-        if ns.InGroup(row.req.name) then ns.UI.Kick(row.req) else ns.Invite(row.req, true) end
+        if ns.InGroup(row.req.name) then ns.UI.Kick(row.req) else ns.InviteOrJoin(row.req) end
     end)
     row.invite:SetPoint("RIGHT", row.whisper, "LEFT", -3, 0)
     row.greet = B("Hi", 26, function() if row.req then ns.UI.Greet(row.req) end end, "Whispers your greeting.")
@@ -242,7 +242,7 @@ local function RenderCompact(list, colors)
             row.line:SetText(("|c%s%s|r %s  |cffffd100%s|r  |cff909090%s|r"):format(cc, req.name, ns.LevelText(req),
                 table.concat(labels, ", "), msg))
             row.status:SetText(("|c%s%s|r"):format(colors[req.status] or "ffffffff", req.status))
-            row.invite:SetText(ns.InGroup(req.name) and "Kick" or "Invite")
+            row.invite:SetText(ns.InviteLabel(req))
             row.link:SetEnabled(ns.UI.HasLink(req))
         end
     end
@@ -274,7 +274,7 @@ local function Render()
             row.wants:SetText(table.concat(labels, ", "))
             row.msg:SetText(Said(req))
             local inGroup = ns.InGroup(req.name)
-            row.invite:SetText(inGroup and "Kick" or "Invite")
+            row.invite:SetText(ns.InviteLabel(req))
             row.link:SetEnabled(ns.UI.HasLink(req))
         end
     end
