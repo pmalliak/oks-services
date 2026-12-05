@@ -326,6 +326,24 @@ end
 
 -- Returns the list of services the line asks for, each { id, label, group }.
 -- `services` is the table ns.Services() builds from your settings.
+-- Names of well-known enchants. When a line names one of these and none of
+-- your recipes matched, it asks for an enchant you cannot do, so it is not a
+-- general "LF enchanter" request either ("LF enchanter crusader").
+local NAMED_ENCHANTS = {}
+for w in ([[crusader fiery lifesteal lifestealing icy chill unholy demonslaying demonslayer
+    mongoose executioner soulfrost sunfire battlemaster spellsurge savagery potency
+    winters mighty riding striking impact beastslayer beastslaying
+    dodge deflection threat stealth vitality surefooted cats swiftness boar
+    healing spellpower runspeed allstats]]):gmatch("%S+") do NAMED_ENCHANTS[w] = true end
+
+local function NamesEnchant(line)
+    for _, w in ipairs(line.words) do
+        if NAMED_ENCHANTS[w] then return true end
+    end
+    return false
+end
+M.NamesEnchant = NamesEnchant
+
 function M.Find(line, services)
     local found = {}
     local function Add(id, label, group, spell, item)
@@ -366,7 +384,9 @@ function M.Find(line, services)
     -- no neck enchant: a line that names a slot asks for that slot.
     local namesSlot = false
     for _, slot in ipairs(ALL_SLOTS) do if Has(line, slot) then namesSlot = true end end
-    if services.enchAny and Has(line, "ENCH") and not crafted and not namesSlot then Add("enchAny", "Enchanter", "enchAny") end
+    if services.enchAny and Has(line, "ENCH") and not crafted and not namesSlot and not NamesEnchant(line) then
+        Add("enchAny", "Enchanter", "enchAny")
+    end
     if services.tailorAny and Has(line, "TAILOR") and not crafted then Add("tailorAny", "Tailor", "tailorAny") end
     return found
 end

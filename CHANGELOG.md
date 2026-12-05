@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.7
+
+- "LF enchanter crusader" (or Fiery, Mongoose, Lifestealing and other named enchants) is no longer listed or invited as a general Enchanter request when you do not know that enchant. If you know it, it still matches the recipe.
+
 ## 0.3.6
 
 - Options sorted into sections: Chat, Channels, Invites, Messages, Side list & button, Sound.
