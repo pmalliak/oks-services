@@ -356,7 +356,7 @@ local FILLER = {}
 for w in ([[lf lfm lfg looking for need needs needed wtb buy buying any anyone anybody someone
     who whos pls please plz plx can could i me my a an the to on of in at and or with w have got
     up some pay paying tip tips will mats mat own here now asap still is are u you ur do does make
-    making craft crafting crafter it this that one x + mage mages lock warlock service services):gmatch("%S+") do FILLER[w] = true end
+    making craft crafting crafter it this that one x + mage mages lock warlock service services]]):gmatch("%S+") do FILLER[w] = true end
 
 -- A short "what they want" key, so the same ask from different players groups
 -- together: "+7 agility on boots" -> "boots agi 7".

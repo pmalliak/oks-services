@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- Fix: 0.4.0 had a typo in Match.lua that stopped the addon loading. Use this one.
+
 ## 0.4.0
 
 - New History tab (also /svc history): every request you got and every one you could not take, with stats for Today, 7 days, 30 days or All.
