@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.7
+
+- Fix: wrong city check said "not in your group" for players who had joined. It now finds them by GUID, by name without the realm, or as the only other member of your party.
+
 ## 0.4.6
 
 - Auto join: when an automatic invite finds the player already in a group and you are not in one, it asks to join their group (their leader accepts). Options, Invites, "Ask to join when they are already in a group". If the game blocks it, the Join button is still there.

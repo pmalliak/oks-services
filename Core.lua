@@ -479,18 +479,33 @@ local function Clean(v)
     return v
 end
 
+local function BaseName(n)
+    return type(n) == "string" and (n:match("^([^%-]+)") or n):lower() or nil
+end
+
+-- The party/raid unit of a request. Matches by GUID first, then by name
+-- without the realm (chat writes "Name-Realm", the group may say "Name" or
+-- a realm spelled differently).
 local function UnitFor(req)
     local raid = IsInRaid and IsInRaid()
     local n = raid and 40 or 4
+    local want = BaseName(req.name) or BaseName(req.full)
     for i = 1, n do
         local unit = (raid and "raid" or "party") .. i
         if UnitExists(unit) then
-            local name, realm = UnitName(unit)
-            name, realm = Clean(name), Clean(realm)
-            if name and (name == req.name or (realm and realm ~= "" and name .. "-" .. realm == req.full)) then
-                return unit, i
+            local guid = UnitGUID and Clean(UnitGUID(unit))
+            if guid and req.guid and guid == req.guid then return unit, i end
+            local name = Clean((UnitName(unit)))
+            if name and BaseName(name) == want then return unit, i end
+            if UnitIsUnit then
+                local ok, same = pcall(UnitIsUnit, unit, req.full)
+                if ok and Clean(same) then return unit, i end
             end
         end
+    end
+    -- The game hid every name: if they are the only other member, it is them.
+    if not raid and UnitExists("party1") and not UnitExists("party2") and ns.InGroup(req.name) then
+        return "party1", 1
     end
 end
 
@@ -550,7 +565,8 @@ function ns.WhereReport()
         local unit = (raid and "raid" or "party") .. i
         if UnitExists(unit) then
             any = true
-            local nm = Clean(UnitName(unit)) or unit
+            local raw = UnitName(unit)
+            local nm = Clean(raw) or (unit .. ((raw ~= nil and issecretvalue and issecretvalue(raw)) and " (name hidden)" or ""))
             local same, how, where = ns.SameZone({ name = nm, full = nm })
             ns.Print("%s: %s (%s, %s)", nm, same == nil and "unknown" or (same and "same place" or "elsewhere"), tostring(how), tostring(where or "-"))
         end
