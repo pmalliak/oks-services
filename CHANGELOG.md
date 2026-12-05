@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.11
+
+- Wrong city check runs once, in the first seconds after someone joins. People already in your group are never checked again, so walking to or taking your portal is safe.
+
 ## 0.3.10
 
 - An enchant request asking for more than you can do is skipped: a bigger number ("+7 agility boots" when yours gives +5) or a higher rank word ("greater agility" when you only know the plain one).

@@ -489,12 +489,16 @@ end
 
 function ns.CheckCity(req, tries)
     local db = ns.DB()
-    if not db.wrongCityKick or req.cityChecked or not ns.CityHere() then return end
-    if not ns.InGroup(req.name) then return end
+    -- One look only, in the first seconds after they join. Once they are in
+    -- (and maybe walking to your portal) nothing here runs for them again.
+    if not db.wrongCityKick or req.cityChecked then return end
+    if req.joined and time() - req.joined > 10 then req.cityChecked = true return end
+    if not ns.CityHere() or not ns.InGroup(req.name) then req.cityChecked = true return end
     local same = ns.SameZone(req)
     if same == nil then
         tries = (tries or 0) + 1
-        if tries < 6 then C_Timer.After(1, function() ns.CheckCity(req, tries) end) end
+        if tries < 6 then C_Timer.After(1, function() ns.CheckCity(req, tries) end)
+        else req.cityChecked = true end
         return
     end
     req.cityChecked = true
@@ -758,6 +762,7 @@ events:SetScript("OnEvent", function(_, event, ...)
             if ns.InGroup(r.name) then
                 if r.status ~= "Joined" and r.status ~= "In group" then
                     r.status = "Joined"
+                    r.joined = r.joined or time()
                     C_Timer.After(1, function() ns.CheckCity(r) end)
                 end
             elseif r.status == "Joined" or r.status == "In group" then
