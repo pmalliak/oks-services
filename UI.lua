@@ -912,12 +912,13 @@ end
 
 -- Window -------------------------------------------------------------------
 
-local TITLES = { "OKS Services: Requests", "OKS Services: Services", "OKS Services: Options" }
+local TITLES = { "OKS Services: Requests", "OKS Services: Services", "OKS Services: Options", "OKS Services: History" }
 
 local function Render()
     if not (frame and frame:IsShown()) then return end
     local tab = ns.DB().tab or 1
-    if tab == 1 then RenderRequests() elseif tab == 2 then RenderServices() else RenderOptions() end
+    if tab == 1 then RenderRequests() elseif tab == 2 then RenderServices()
+    elseif tab == 4 then ns.History.Render() else RenderOptions() end
 end
 
 local function Build()
@@ -1001,13 +1002,17 @@ local function Build()
     close:SetPoint("RIGHT", -6, 0)
     ui.bar = bar
 
-    pages = { BuildRequestsPage(frame), BuildServicesPage(frame), BuildOptionsPage(frame) }
+    pages = { BuildRequestsPage(frame), BuildServicesPage(frame), BuildOptionsPage(frame), ns.BuildHistoryPage(frame) }
     tabs = {}
-    for i, label in ipairs({ "Requests", "Services", "Options" }) do
+    -- Shown in this order; History (page 4) sits before Options.
+    local prev
+    for _, i in ipairs({ 1, 2, 4, 3 }) do
+        local label = ({ "Requests", "Services", "Options", "History" })[i]
         local t = ns.Style.Tab(ui.bar, label, function() ns.ShowTab(i) end)
-        if i == 1 then t:SetPoint("LEFT", ui.title, "RIGHT", 18, -1)
-        else t:SetPoint("LEFT", tabs[i - 1], "RIGHT", 2, 0) end
+        if not prev then t:SetPoint("LEFT", ui.title, "RIGHT", 18, -1)
+        else t:SetPoint("LEFT", prev, "RIGHT", 2, 0) end
         tabs[i] = t
+        prev = t
     end
     frame:SetScript("OnShow", function() ns.ShowTab(ns.DB().tab or 1) end)
     frame:RegisterEvent("BAG_UPDATE_DELAYED")

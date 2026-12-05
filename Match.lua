@@ -322,6 +322,60 @@ function M.Asking(line)
     return line.question or HasWordOrPhrase(line, askWords) ~= nil
 end
 
+-- What a line is about, for the History tab: your own services and the other
+-- professions (so you can tell guildies what people look for).
+local OTHER_PROFS = {
+    { "Blacksmithing", "blacksmith blacksmiths blacksmithing bs smith armorsmith weaponsmith" },
+    { "Alchemy", "alch alchemist alchemists alchemy alchy transmute transmutes xmute" },
+    { "Leatherworking", "lw leatherworker leatherworkers leatherworking leatherwork" },
+    { "Engineering", "engi engineer engineers engineering engy" },
+    { "Cooking", "cook cooks cooking" },
+    { "Jewelcrafting", "jc jewelcrafter jewelcrafting jeweler" },
+    { "Lockpicking", "lockpick lockpicking lockbox lockboxes lockpicker" },
+    { "Summon", "summon summons summ sumon summoning" },
+    { "First Aid", "firstaid bandage bandages" },
+}
+local PROF_WORD = {}
+for _, p in ipairs(OTHER_PROFS) do
+    for w in p[2]:gmatch("%S+") do PROF_WORD[w] = p[1] end
+end
+local TOPIC_OF = { ENCH = "Enchanting", TAILOR = "Tailoring", PORT = "Portal", WATER = "Water", FOOD = "Food" }
+
+-- The first topic the line names, or nil when it names none.
+function M.Topic(line)
+    for i, w in ipairs(line.words) do
+        local t = TOPIC_OF[line.canon[i]] or PROF_WORD[w]
+        if t then return t end
+    end
+    for _, slot in ipairs(ALL_SLOTS) do
+        if line.set[slot] then return "Enchanting" end
+    end
+end
+
+local FILLER = {}
+for w in ([[lf lfm lfg looking for need needs needed wtb buy buying any anyone anybody someone
+    who whos pls please plz plx can could i me my a an the to on of in at and or with w have got
+    up some pay paying tip tips will mats mat own here now asap still is are u you ur do does make
+    making craft crafting crafter it this that one x + mage mages lock warlock service services):gmatch("%S+") do FILLER[w] = true end
+
+-- A short "what they want" key, so the same ask from different players groups
+-- together: "+7 agility on boots" -> "boots agi 7".
+function M.WantKey(line)
+    local parts, seen = {}, {}
+    for i, w in ipairs(line.words) do
+        local c = line.canon[i]
+        if not FILLER[w] and not TOPIC_OF[c] and not PROF_WORD[w] then
+            local k = c:lower()
+            if not seen[k] then
+                seen[k] = true
+                parts[#parts + 1] = k
+                if #parts >= 4 then break end
+            end
+        end
+    end
+    return table.concat(parts, " ")
+end
+
 -- The match ------------------------------------------------------------------
 
 -- Returns the list of services the line asks for, each { id, label, group }.

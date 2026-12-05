@@ -65,6 +65,9 @@ local DEFAULTS = {
     thanks = "Thanks {name}, have fun!",
     thankKick = false,
     thankRemove = false,
+    history = {},            -- History tab log (History.lua)
+    histPeriod = 2,
+    histFilter = "all",
     wrongCityKick = true,    -- when you are in a city: kick a new member who is somewhere else
     wrongCityMsg = "Sorry, wrong city.",
     clickInvite = false,     -- set when the game blocks invites from chat: invite with the panel button only
@@ -631,16 +634,20 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
     if ns.Match.Ignored(line) then return end
     if db.requireAsk and source ~= "WHISPER" and not ns.Match.Asking(line) then return end
     local found = ns.Match.Find(line, services)
+    local hereOnly = false
     if db.skipHereCity ~= false then
         -- Nobody needs a portal to the city you are both standing in.
         local here = ns.CityHere()
         if here then
             for i = #found, 1, -1 do
-                if found[i].id == "portal:" .. here then table.remove(found, i) end
+                if found[i].id == "portal:" .. here then table.remove(found, i); hereOnly = true end
             end
         end
     end
-    if #found == 0 then return end
+    if #found == 0 then
+        if not hereOnly and ns.History then pcall(ns.History.Missed, name, text, line) end
+        return
+    end
     if not req and IsMuted(key, text, found) then return end
 
     local isNew = not req
@@ -665,6 +672,7 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
     if ns.InGroup(name) then req.status = "In group" end
     if ns.UpdateLevels then pcall(ns.UpdateLevels) end
     Trim()
+    if isNew and ns.History then pcall(ns.History.Add, req) end
     AutoInvite(req)
     if isNew then
         if db.sound then
@@ -809,6 +817,8 @@ SlashCmdList.OKSSERVICES = function(msg)
         local on = not ns.DB().trackerLocked
         if ns.SetTrackerLocked then ns.SetTrackerLocked(on) end
         ns.Print(on and "Side list locked." or "Side list unlocked.")
+    elseif msg == "history" or msg == "stats" then
+        if ns.ShowTab then ns.ShowPanel(); ns.ShowTab(4) end
     elseif msg == "services" then
         if ns.ShowTab then ns.ShowPanel(); ns.ShowTab(2) end
     elseif msg == "debug" then

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- New History tab (also /svc history): every request you got and every one you could not take, with stats for Today, 7 days, 30 days or All.
+- Stats: requests, invited, joined, done (closed with Thanks), no thanks (joined then left, or stayed half an hour, without Thanks), missed.
+- Most asked of you, most missed (enchants you do not know, grouped like "boots agi 7"), and other professions people look for (blacksmith, alchemy, leatherworking, engineering, cooking, lockpicking, summons...) so you can tell your guildies.
+- Filters: All, Mine, Done, No thanks, Missed. Hover a row for the full line. Shift-click Clear to delete the log.
+
 ## 0.3.11
 
 - Wrong city check runs once, in the first seconds after someone joins. People already in your group are never checked again, so walking to or taking your portal is safe.
