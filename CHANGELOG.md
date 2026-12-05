@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.10
+
+- Wrong city whisper can say where you are: {city} becomes your city. New default "Sorry, I am in {city}." (the old default switches over by itself; your own text stays).
+
 ## 0.4.9
 
 - Water and food requests: the Link button reads Trade and opens a trade with them (they need to be close).

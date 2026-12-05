@@ -915,7 +915,7 @@ local function BuildOptionsPage(parent)
         function(v) db.cooldown = math.max(0, tonumber(v) or db.cooldown) end, "Stops repeat invites when someone asks twice.")
     Opt(inv, "autoJoin", "Ask to join when they are already in a group", "Only when you are not in a group yourself and the invite was automatic. Their leader accepts.")
     Opt(inv, "wrongCityKick", "Kick if they join from another zone", "Only while you are in a city. Checked a moment after they join; if the game cannot tell where they are, they stay.")
-    Field(inv, "Wrong city whisper", 230, function() return db.wrongCityMsg end, function(v) db.wrongCityMsg = v end, "Sent when someone is kicked for being elsewhere. Empty = no whisper. {name} = their name.")
+    Field(inv, "Wrong city whisper", 230, function() return db.wrongCityMsg end, function(v) db.wrongCityMsg = v end, "Sent when someone is kicked for being elsewhere. Empty = no whisper. {city} = the city you are in, {name} = their name.")
     Note(inv, "Per service: Services tab, Auto-invite switch on each row.")
 
     -- 4. Messages -------------------------------------------------------------

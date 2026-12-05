@@ -74,7 +74,7 @@ local DEFAULTS = {
     histFilter = "all",
     autoJoin = true,         -- auto-invite found them already in a group and you are solo: ask to join theirs
     wrongCityKick = true,    -- when you are in a city: kick a new member who is somewhere else
-    wrongCityMsg = "Sorry, wrong city.",
+    wrongCityMsg = "Sorry, I am in {city}.",
     clickInvite = false,     -- set when the game blocks invites from chat: invite with the panel button only
     services = {
         portal = { on = true, invite = true, cities = {}, anyCity = true },
@@ -145,6 +145,8 @@ local function InitDB()
         OKSServicesDB.askWords, OKSServicesDB.ignoreWords = nil, nil
         OKSServicesDB.wordsVersion = DEFAULTS.wordsVersion
     end
+    -- 0.4.10: the wrong city whisper says where you are.
+    if OKSServicesDB.wrongCityMsg == "Sorry, wrong city." then OKSServicesDB.wrongCityMsg = nil end
     Fill(OKSServicesDB, DEFAULTS)
 end
 
@@ -602,7 +604,10 @@ function ns.CheckCity(req, tries)
     local msg = db.wrongCityMsg or ""
     if msg ~= "" then
         local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-        if send then pcall(send, (msg:gsub("{name}", req.name)), "WHISPER", nil, req.full) end
+        local here = (GetRealZoneText and GetRealZoneText()) or ns.CityHere() or ""
+        if issecretvalue and issecretvalue(here) then here = ns.CityHere() or "" end
+        msg = msg:gsub("{name}", (req.name:gsub("%%", "%%%%"))):gsub("{city}", (here:gsub("%%", "%%%%")))
+        if send then pcall(send, msg, "WHISPER", nil, req.full) end
     end
     req.status = kicked and "Wrong city" or "Wrong city, kick"
     ns.Changed()
