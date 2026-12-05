@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.9
+
+- Water and food requests: the Link button reads Trade and opens a trade with them (they need to be close).
+
 ## 0.4.8
 
 - Portal button: on a request for a portal to a city you have, the Link button becomes Portal and casts it with one click (window and side list). In combat it goes back to Link until combat ends.

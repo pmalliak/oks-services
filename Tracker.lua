@@ -87,7 +87,7 @@ local function BuildRow(i)
     row.whisper = Btn(row, "Whisper", 60, function(self) if row.req then ns.UI.Whisper(row.req, self) end end,
         "Menu of whisper lines: your line for their service and your quick replies, sent with one click.")
     row.link = Btn(row, "Link", 50, function(self) if row.req then ns.UI.Link(row.req, self) end end,
-        "Whispers them the link of the recipe they asked for. Greyed out when they named no recipe (portals, water, \"LF enchanter\").")
+        "Recipes: whispers the link. Water and food: opens a trade. Portals you have: casts the portal.")
     row.thanks = Btn(row, "Thanks", 60, function() if row.req then ns.UI.Thank(row.req) end end,
         "Whispers your thank-you line (set it in Options).")
     row.remove = Btn(row, "x", 20, function() if row.req then ns.RemoveRequest(row.req) end end, "Remove this request.")
@@ -146,7 +146,7 @@ local function BuildCompactRow(i)
     row.remove:SetPoint("RIGHT", -5, 0)
     row.thanks = B("Thanks", 52, function() if row.req then ns.UI.Thank(row.req) end end, "Whispers your thank-you line.")
     row.thanks:SetPoint("RIGHT", row.remove, "LEFT", -3, 0)
-    row.link = B("Link", 36, function(self) if row.req then ns.UI.Link(row.req, self) end end, "Whispers them the link of the recipe they asked for. Greyed out when they named no recipe (portals, water, \"LF enchanter\").")
+    row.link = B("Link", 36, function(self) if row.req then ns.UI.Link(row.req, self) end end, "Recipes: whispers the link. Water and food: opens a trade. Portals you have: casts the portal.")
     row.link:SetPoint("RIGHT", row.thanks, "LEFT", -3, 0)
     row.whisper = B("W", 26, function(self) if row.req then ns.UI.Whisper(row.req, self) end end, "Menu of whisper lines: your line for their service and your quick replies.")
     row.whisper:SetPoint("RIGHT", row.link, "LEFT", -3, 0)
@@ -243,7 +243,8 @@ local function RenderCompact(list, colors)
                 table.concat(labels, ", "), msg))
             row.status:SetText(("|c%s%s|r"):format(colors[req.status] or "ffffffff", req.status))
             row.invite:SetText(ns.InviteLabel(req))
-            row.link:SetEnabled(ns.UI.HasLink(req))
+            row.link:SetEnabled(ns.UI.HasLink(req) or ns.UI.WantsTrade(req))
+            row.link:SetText(ns.UI.LinkLabel(req))
             if ns.UpdateCast then ns.UpdateCast(row.link, req) end
         end
     end
@@ -276,7 +277,8 @@ local function Render()
             row.msg:SetText(Said(req))
             local inGroup = ns.InGroup(req.name)
             row.invite:SetText(ns.InviteLabel(req))
-            row.link:SetEnabled(ns.UI.HasLink(req))
+            row.link:SetEnabled(ns.UI.HasLink(req) or ns.UI.WantsTrade(req))
+            row.link:SetText(ns.UI.LinkLabel(req))
             if ns.UpdateCast then ns.UpdateCast(row.link, req) end
         end
     end

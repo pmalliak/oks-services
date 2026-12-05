@@ -257,7 +257,32 @@ end
 
 -- The Link button. One possible recipe: whispers it. Several (other ranks, or
 -- more than one recipe matched): a menu to pick one, or all of them.
+-- Water and food go by trade: the button reads Trade and opens the trade window.
+local function HasRecipe(req)
+    for _, f in ipairs(req.found or {}) do
+        if f.spell or (type(f.id) == "string" and f.id:match("^recipe:%d+$")) then return true end
+    end
+    return false
+end
+
+local function WantsTrade(req)
+    if HasRecipe(req) then return false end
+    for _, f in ipairs(req.found or {}) do
+        if f.group == "water" or f.group == "food" then return true end
+    end
+    return false
+end
+
+local function Trade(req)
+    local unit = ns.UnitOf and ns.UnitOf(req)
+    local ok = InitiateTrade and pcall(InitiateTrade, unit or req.full)
+    if not ok then ns.Print("Could not open a trade with %s (they need to be close to you).", req.name) end
+end
+
+local function LinkLabel(req) return WantsTrade(req) and "Trade" or "Link" end
+
 local function Link(req, owner)
+    if WantsTrade(req) then return Trade(req) end
     local cands = Candidates(req)
     if #cands == 0 then return end
     if #cands == 1 or not (MenuUtil and MenuUtil.CreateContextMenu and owner) then
@@ -342,7 +367,7 @@ local function BuildRequestRow(page, i)
     Tooltip(row.thanks, "Thank you", "Whispers your thank-you line (set it in Options).")
     row.link = Button(row, "Link", 40, function(self) if row.req then Link(row.req, self) end end)
     row.link:SetPoint("RIGHT", row.thanks, "LEFT", -2, 0)
-    Tooltip(row.link, "Link recipe", "Whispers them the link of the recipe they asked for, so they can see the mats. When they did not say which rank (Minor, Greater...), a menu lets you pick one or all.")
+    Tooltip(row.link, "Link / Trade / Portal", "Recipes: whispers the link, so they can see the mats (a menu picks the rank). Water and food: opens a trade. Portals you have: casts the portal.")
     row.whisper = Button(row, "Whisper", 60, function(self) if row.req then Whisper(row.req, self) end end)
     row.whisper:SetPoint("RIGHT", row.link, "LEFT", -2, 0)
     row.invite = Button(row, "Invite", 50, function() if row.req then ns.InviteOrJoin(row.req) end end)
@@ -384,7 +409,8 @@ local function RenderRequests()
             row.kick:SetShown(inGroup and true or false)
             row.invite:SetEnabled(not inGroup)
             row.invite:SetText(ns.InviteLabel(req))
-            row.link:SetEnabled(HasLink(req))
+            row.link:SetEnabled(HasLink(req) or WantsTrade(req))
+            row.link:SetText(LinkLabel(req))
             if ns.UpdateCast then ns.UpdateCast(row.link, req) end
         end
     end
@@ -1087,7 +1113,7 @@ end
 -- `fromChat`: opened by a new request. Goes to the Requests tab but never
 -- steals focus from a box you are typing in.
 -- Helpers the side list (Tracker.lua) shares.
-ns.UI = { Greet = Greet, Whisper = Whisper, Link = Link, HasLink = HasLink, Kick = Kick, Thank = Thank, ClassColor = ClassColor, Ago = Ago, STATUS_COLOR = STATUS_COLOR, Tooltip = Tooltip }
+ns.UI = { WantsTrade = WantsTrade, LinkLabel = LinkLabel, Greet = Greet, Whisper = Whisper, Link = Link, HasLink = HasLink, Kick = Kick, Thank = Thank, ClassColor = ClassColor, Ago = Ago, STATUS_COLOR = STATUS_COLOR, Tooltip = Tooltip }
 
 function ns.ShowPanel(fromChat)
     -- With the side list on, new requests show there instead of opening the big window.

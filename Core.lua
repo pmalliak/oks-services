@@ -530,6 +530,8 @@ end
 
 local NEAR = 700   -- yards: farther than this from you is not in your city
 
+function ns.UnitOf(req) return UnitFor(req) end
+
 -- true = same place, false = somewhere else, nil = cannot tell yet.
 -- Also returns how it decided and where they are, for /svc where.
 function ns.SameZone(req)
