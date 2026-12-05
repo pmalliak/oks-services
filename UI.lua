@@ -166,8 +166,19 @@ function Send(req, msg)
     if not ok and ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. req.full .. " " .. msg) end
 end
 
+-- Greet: whispers, or says it in party/raid chat when that switch is on and
+-- they are already in your group (until they join it stays a whisper).
 local function Greet(req)
-    Send(req, Fill(ns.DB().greet or "Hi!", req, ""))
+    local db = ns.DB()
+    local text = Fill(db.greet or "Hi!", req, "")
+    if db.greetParty and ns.InGroup(req.name) and text ~= "" then
+        local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+        local chan = (IsInRaid and IsInRaid()) and "RAID" or "PARTY"
+        local ok = send and pcall(send, text, chan)
+        if not ok and ChatFrame_OpenChat then ChatFrame_OpenChat((chan == "RAID" and "/ra " or "/p ") .. text) end
+    else
+        Send(req, text)
+    end
     if req.status == "New" then req.status = "Greeted"; ns.Changed() end
 end
 
@@ -881,6 +892,7 @@ local function BuildOptionsPage(parent)
     Note(msg, "Whisper opens a menu: the line for their service, then your quick replies, sent with one click. %s = what they asked for, {name} = their name.")
     Field(msg, "Quick replies", 300, function() return db.quickReplies end, function(v) db.quickReplies = v end, "Lines in the Whisper menu, split with ; (semicolon).")
     Field(msg, "Greet", 230, function() return db.greet end, function(v) db.greet = v end, "Sent by the Hi button.")
+    Toggle(msg, "Greet in party chat (once they joined)", function() return db.greetParty end, function(v) db.greetParty = v end)
     Field(msg, "Thanks", 230, function() return db.thanks end, function(v) db.thanks = v end, "Sent by the Thanks button.")
     Toggle(msg, "Thanks also removes them from the group", function() return db.thankKick end, function(v) db.thankKick = v end)
     Toggle(msg, "Thanks also clears the request", function() return db.thankRemove end, function(v) db.thankRemove = v end)

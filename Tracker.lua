@@ -155,7 +155,7 @@ local function BuildCompactRow(i)
         if ns.InGroup(row.req.name) then ns.UI.Kick(row.req) else ns.InviteOrJoin(row.req) end
     end)
     row.invite:SetPoint("RIGHT", row.whisper, "LEFT", -3, 0)
-    row.greet = B("Hi", 26, function() if row.req then ns.UI.Greet(row.req) end end, "Whispers your greeting.")
+    row.greet = B("Hi", 26, function() if row.req then ns.UI.Greet(row.req) end end, "Whispers your greeting (party chat once they joined, if that is on in Options).")
     row.greet:SetPoint("RIGHT", row.invite, "LEFT", -3, 0)
     row.status = Text(row, "GameFontHighlightSmall", "RIGHT")
     row.status:SetPoint("RIGHT", row.greet, "LEFT", -6, 0)

@@ -61,6 +61,7 @@ local DEFAULTS = {
         tailorAny = "Hi! What do you need made?",
     },
     greet = "Hi!",
+    greetParty = false,      -- Hi button: party chat instead of a whisper once they are in your group
     quickReplies = "What do you need?; Whatever you want, all free, tips welcome!; Bring your mats and come to me.; Invite sent, accept please.",
     muteMinutes = 5,         -- a removed request stays hidden this long if they repeat it
     thanks = "Thanks {name}, have fun!",

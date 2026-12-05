@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- Options, Messages: "Greet in party chat (once they joined)". The Hi button says your greeting in party (or raid) chat when they are in your group; before that it still whispers.
+
 ## 0.4.2
 
 - Whisper button opens a menu: your line for their service, then your quick replies ("What do you need?", "Whatever you want, all free, tips welcome!"...), sent with one click. "Type my own..." opens the chat box. Edit the quick replies in Options, Messages (split with ;).
