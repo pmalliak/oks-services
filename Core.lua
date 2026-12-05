@@ -65,6 +65,8 @@ local DEFAULTS = {
     thanks = "Thanks {name}, have fun!",
     thankKick = false,
     thankRemove = false,
+    wrongCityKick = true,    -- when you are in a city: kick a new member who is somewhere else
+    wrongCityMsg = "Sorry, wrong city.",
     clickInvite = false,     -- set when the game blocks invites from chat: invite with the panel button only
     services = {
         portal = { on = true, invite = true, cities = {}, anyCity = true },
@@ -411,6 +413,77 @@ local function AutoInvite(req)
     ns.Invite(req, false)
 end
 
+-- Wrong city -----------------------------------------------------------------
+-- When you stand in a city and someone you invited joins from somewhere else,
+-- they are kicked and get your "wrong city" whisper. Unknown zone = left alone.
+
+local function Clean(v)
+    if v == nil or (issecretvalue and issecretvalue(v)) then return nil end
+    return v
+end
+
+local function UnitFor(req)
+    local raid = IsInRaid and IsInRaid()
+    local n = raid and 40 or 4
+    for i = 1, n do
+        local unit = (raid and "raid" or "party") .. i
+        if UnitExists(unit) then
+            local name, realm = UnitName(unit)
+            name, realm = Clean(name), Clean(realm)
+            if name and (name == req.name or (realm and realm ~= "" and name .. "-" .. realm == req.full)) then
+                return unit, i
+            end
+        end
+    end
+end
+
+local function MapOf(unit)
+    if not (C_Map and C_Map.GetBestMapForUnit) then return nil end
+    local ok, id = pcall(C_Map.GetBestMapForUnit, unit)
+    id = ok and Clean(id) or nil
+    if type(id) ~= "number" then return nil end
+    local info = C_Map.GetMapInfo and C_Map.GetMapInfo(id)
+    return id, info and Clean(info.name)
+end
+
+-- true = same place, false = somewhere else, nil = cannot tell yet
+function ns.SameZone(req)
+    local unit, index = UnitFor(req)
+    if not unit then return nil end
+    local myId, myName = MapOf("player")
+    local id, name = MapOf(unit)
+    if myId and id then return myId == id or (myName ~= nil and myName == name) end
+    if IsInRaid and IsInRaid() and GetRaidRosterInfo then
+        local zone = Clean(select(7, GetRaidRosterInfo(index)))
+        local here = Clean(GetRealZoneText and GetRealZoneText())
+        if type(zone) == "string" and zone ~= "" and type(here) == "string" and here ~= "" then return zone == here end
+    end
+    return nil
+end
+
+function ns.CheckCity(req, tries)
+    local db = ns.DB()
+    if not db.wrongCityKick or req.cityChecked or not ns.CityHere() then return end
+    if not ns.InGroup(req.name) then return end
+    local same = ns.SameZone(req)
+    if same == nil then
+        tries = (tries or 0) + 1
+        if tries < 6 then C_Timer.After(1, function() ns.CheckCity(req, tries) end) end
+        return
+    end
+    req.cityChecked = true
+    if same then return end
+    local kick = (C_PartyInfo and C_PartyInfo.UninviteUnit) or UninviteUnit
+    local kicked = kick and pcall(kick, req.full)
+    local msg = db.wrongCityMsg or ""
+    if msg ~= "" then
+        local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+        if send then pcall(send, (msg:gsub("{name}", req.name)), "WHISPER", nil, req.full) end
+    end
+    req.status = kicked and "Wrong city" or "Wrong city, kick"
+    ns.Changed()
+end
+
 -- Chat ---------------------------------------------------------------------
 
 -- The portal city you are in now (nil outside the portal cities).
@@ -608,7 +681,10 @@ function ns.OnSystem(text)
             local req = byKey[ShortName(who):lower()] or byKey[(who:match("^([^%-]+)") or who):lower()]
             if req then
                 req.status = e[2]
-                if e[2] == "Joined" then req.joined = time() end
+                if e[2] == "Joined" then
+                    req.joined = time()
+                    C_Timer.After(1, function() ns.CheckCity(req) end)
+                end
                 ns.Changed()
             end
             return
@@ -620,7 +696,7 @@ end
 -- switch to invite-by-button and say so once.
 local function OnBlocked(addon, func)
     if addon ~= ADDON then return end
-    if type(func) == "string" and func:lower():find("invite") then
+    if type(func) == "string" and func:lower():find("invite") and not func:lower():find("uninvite") then
         local db = ns.DB()
         if not db.clickInvite then
             db.clickInvite = true
@@ -654,7 +730,10 @@ events:SetScript("OnEvent", function(_, event, ...)
     elseif event == "GROUP_ROSTER_UPDATE" then
         for _, r in ipairs(ns.requests) do
             if ns.InGroup(r.name) then
-                if r.status ~= "Joined" and r.status ~= "In group" then r.status = "Joined" end
+                if r.status ~= "Joined" and r.status ~= "In group" then
+                    r.status = "Joined"
+                    C_Timer.After(1, function() ns.CheckCity(r) end)
+                end
             elseif r.status == "Joined" or r.status == "In group" then
                 r.status = "Left"
             end

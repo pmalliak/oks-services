@@ -14,7 +14,7 @@ local reqOffset, svcOffset = 0, 0
 
 local STATUS_COLOR = {
     New = "ffffffff", Invited = "ff33bbff", Joined = "ff33ff66", ["In group"] = "ff33ff66",
-    Declined = "ffff5555", ["In a group"] = "ffff9933", ["Join asked"] = "ff33bbff", ["Not found"] = "ffff5555", Left = "ff999999",
+    Declined = "ffff5555", ["In a group"] = "ffff9933", ["Join asked"] = "ff33bbff", ["Wrong city"] = "ffff7744", ["Wrong city, kick"] = "ffff7744", ["Not found"] = "ffff5555", Left = "ff999999",
     ["Group full"] = "ffff9933", ["Raid full"] = "ffff9933", ["Not leader"] = "ffff9933", Error = "ffff5555",
     Thanked = "ffff80ff", Greeted = "ffffd100",
 }
@@ -836,6 +836,8 @@ local function BuildOptionsPage(parent)
     Opt(inv, "convertToRaid", "Turn a full party into a raid")
     Field(inv, "Invite again after (sec)", 50, function() return db.cooldown end,
         function(v) db.cooldown = math.max(0, tonumber(v) or db.cooldown) end, "Stops repeat invites when someone asks twice.")
+    Opt(inv, "wrongCityKick", "Kick if they join from another zone", "Only while you are in a city. Checked a moment after they join; if the game cannot tell where they are, they stay.")
+    Field(inv, "Wrong city whisper", 230, function() return db.wrongCityMsg end, function(v) db.wrongCityMsg = v end, "Sent when someone is kicked for being elsewhere. Empty = no whisper. {name} = their name.")
     Note(inv, "Per service: Services tab, Auto-invite switch on each row.")
 
     -- 4. Messages -------------------------------------------------------------

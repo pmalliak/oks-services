@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.9
+
+- Wrong city kick: while you are in a city, someone you invited who joins from another zone is kicked and gets your whisper (default "Sorry, wrong city."). Options, Invites. If the game cannot tell where they are, they stay.
+
 ## 0.3.8
 
 - Invite button turns into Join when the game says the player is already in a group. Clicking it asks to join their group (their leader accepts).
