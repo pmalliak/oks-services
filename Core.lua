@@ -72,6 +72,7 @@ local DEFAULTS = {
     history = {},            -- History tab log (History.lua)
     histPeriod = 2,
     histFilter = "all",
+    autoJoin = true,         -- auto-invite found them already in a group and you are solo: ask to join theirs
     wrongCityKick = true,    -- when you are in a city: kick a new member who is somewhere else
     wrongCityMsg = "Sorry, wrong city.",
     clickInvite = false,     -- set when the game blocks invites from chat: invite with the panel button only
@@ -412,11 +413,12 @@ function ns.Invite(req, byHand)
 end
 
 -- Asks to join their group (they are already in one). From a click only.
-function ns.RequestJoin(req)
+function ns.RequestJoin(req, auto)
+    local fail = auto and "In a group" or "Error"   -- automatic try failed: the Join button is still there
     local ask = (C_PartyInfo and C_PartyInfo.RequestInviteFromUnit) or RequestInviteFromUnit
-    if not ask then return SetStatus(req, "Error") end
+    if not ask then return SetStatus(req, fail) end
     local ok = pcall(ask, req.full)
-    SetStatus(req, ok and "Join asked" or "Error")
+    SetStatus(req, ok and "Join asked" or fail)
 end
 
 -- The Invite button: invite them, or ask to join their group once the game
@@ -443,6 +445,7 @@ local function AutoInvite(req)
     if ns.InGroup(req.name) then return SetStatus(req, "In group") end
     local last = lastInvite[req.key]
     if last and time() - last < db.cooldown then return end
+    req.autoInvited = true
     ns.Invite(req, false)
 end
 
@@ -789,6 +792,15 @@ function ns.OnSystem(text)
             local req = byKey[ShortName(who):lower()] or byKey[(who:match("^([^%-]+)") or who):lower()]
             if req then
                 req.status = e[2]
+                -- Our automatic invite hit someone already in a group. When you are
+                -- solo, ask to join their group instead (once per request).
+                if e[2] == "In a group" and req.autoInvited and not req.joinAsked then
+                    local db = ns.DB()
+                    if db.autoJoin and db.autoInvite and not (IsInGroup and IsInGroup()) then
+                        req.joinAsked = true
+                        C_Timer.After(0.3, function() ns.RequestJoin(req, true) end)
+                    end
+                end
                 if e[2] == "Joined" then
                     req.joined = time()
                     C_Timer.After(1, function() ns.CheckCity(req) end)
@@ -804,7 +816,7 @@ end
 -- switch to invite-by-button and say so once.
 local function OnBlocked(addon, func)
     if addon ~= ADDON then return end
-    if type(func) == "string" and func:lower():find("invite") and not func:lower():find("uninvite") then
+    if type(func) == "string" and func:lower():find("invite") and not func:lower():find("uninvite") and not func:lower():find("request") then
         local db = ns.DB()
         if not db.clickInvite then
             db.clickInvite = true

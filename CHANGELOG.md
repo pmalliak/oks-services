@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.6
+
+- Auto join: when an automatic invite finds the player already in a group and you are not in one, it asks to join their group (their leader accepts). Options, Invites, "Ask to join when they are already in a group". If the game blocks it, the Join button is still there.
+
 ## 0.4.5
 
 - Wrong city check: when the game gives no map for a group member, it compares positions (another continent, or more than 700 yards away, is elsewhere).
