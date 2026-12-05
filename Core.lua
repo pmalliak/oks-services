@@ -500,19 +500,59 @@ local function MapOf(unit)
     return id, info and Clean(info.name)
 end
 
--- true = same place, false = somewhere else, nil = cannot tell yet
+-- World position (x, y, continent) or nil when the game hides it.
+local function PosOf(unit)
+    if not UnitPosition then return nil end
+    local ok, y, x, _, inst = pcall(UnitPosition, unit)
+    if not ok then return nil end
+    y, x, inst = Clean(y), Clean(x), Clean(inst)
+    if type(x) ~= "number" or type(y) ~= "number" then return nil end
+    return x, y, inst
+end
+
+local NEAR = 700   -- yards: farther than this from you is not in your city
+
+-- true = same place, false = somewhere else, nil = cannot tell yet.
+-- Also returns how it decided and where they are, for /svc where.
 function ns.SameZone(req)
     local unit, index = UnitFor(req)
-    if not unit then return nil end
+    if not unit then return nil, "not in your group yet" end
     local myId, myName = MapOf("player")
     local id, name = MapOf(unit)
-    if myId and id then return myId == id or (myName ~= nil and myName == name) end
+    if myId and id then return myId == id or (myName ~= nil and myName == name), "map", name or tostring(id) end
     if IsInRaid and IsInRaid() and GetRaidRosterInfo then
         local zone = Clean(select(7, GetRaidRosterInfo(index)))
         local here = Clean(GetRealZoneText and GetRealZoneText())
-        if type(zone) == "string" and zone ~= "" and type(here) == "string" and here ~= "" then return zone == here end
+        if type(zone) == "string" and zone ~= "" and type(here) == "string" and here ~= "" then return zone == here, "raid list", zone end
     end
-    return nil
+    -- No map for them: compare positions (another continent, or far away).
+    local x1, y1, i1 = PosOf("player")
+    local x2, y2, i2 = PosOf(unit)
+    if x1 and x2 then
+        if i1 and i2 and i1 ~= i2 then return false, "position", "another continent" end
+        local d = math.sqrt((x1 - x2) ^ 2 + (y1 - y2) ^ 2)
+        return d <= NEAR, "position", ("%d yards away"):format(d)
+    end
+    if UnitIsVisible and Clean(UnitIsVisible(unit)) then return true, "in sight", "near you" end
+    return nil, "the game does not say where they are"
+end
+
+-- /svc where: what the zone check sees for everyone in your group.
+function ns.WhereReport()
+    local raid = IsInRaid and IsInRaid()
+    local n = raid and 40 or 4
+    ns.Print("You: %s (map %s, city: %s)", tostring(GetRealZoneText and GetRealZoneText()), tostring(MapOf("player")), tostring(ns.CityHere()))
+    local any = false
+    for i = 1, n do
+        local unit = (raid and "raid" or "party") .. i
+        if UnitExists(unit) then
+            any = true
+            local nm = Clean(UnitName(unit)) or unit
+            local same, how, where = ns.SameZone({ name = nm, full = nm })
+            ns.Print("%s: %s (%s, %s)", nm, same == nil and "unknown" or (same and "same place" or "elsewhere"), tostring(how), tostring(where or "-"))
+        end
+    end
+    if not any then ns.Print("Nobody in your group.") end
 end
 
 function ns.CheckCity(req, tries)
@@ -522,15 +562,20 @@ function ns.CheckCity(req, tries)
     if not db.wrongCityKick or req.cityChecked then return end
     if req.joined and time() - req.joined > 10 then req.cityChecked = true return end
     if not ns.CityHere() or not ns.InGroup(req.name) then req.cityChecked = true return end
-    local same = ns.SameZone(req)
+    local same, how, where = ns.SameZone(req)
     if same == nil then
         tries = (tries or 0) + 1
         if tries < 6 then C_Timer.After(1, function() ns.CheckCity(req, tries) end)
-        else req.cityChecked = true end
+        else
+            req.cityChecked = true
+            ns.Print("Wrong city check: could not tell where %s is (%s), left in the group.", req.name, tostring(how))
+        end
         return
     end
     req.cityChecked = true
+    ns.Debug("city check %s: %s via %s (%s)", req.name, same and "same" or "elsewhere", tostring(how), tostring(where))
     if same then return end
+    ns.Print("%s is not in your city (%s): kicked.", req.name, tostring(where))
     local kick = (C_PartyInfo and C_PartyInfo.UninviteUnit) or UninviteUnit
     local kicked = kick and pcall(kick, req.full)
     local msg = db.wrongCityMsg or ""
@@ -846,6 +891,8 @@ SlashCmdList.OKSSERVICES = function(msg)
         ns.Yell("ench")
     elseif msg == "yell port" or msg == "yell portal" or msg == "yell portals" then
         ns.Yell("port")
+    elseif msg == "where" then
+        ns.WhereReport()
     elseif msg == "history" or msg == "stats" then
         if ns.ShowTab then ns.ShowPanel(); ns.ShowTab(4) end
     elseif msg == "services" then

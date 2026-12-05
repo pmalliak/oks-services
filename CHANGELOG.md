@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.5
+
+- Wrong city check: when the game gives no map for a group member, it compares positions (another continent, or more than 700 yards away, is elsewhere).
+- It now says in chat when it kicks someone, or when it could not tell where they are.
+- /svc where: shows what the check sees for everyone in your group.
+
 ## 0.4.4
 
 - Yell button (Requests tab and side list header): yells your Enchanting or Portals and water advert. Edit both lines in Options, Messages. Macros: /svc yell ench, /svc yell port.
