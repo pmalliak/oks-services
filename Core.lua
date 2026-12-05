@@ -49,6 +49,19 @@ local DEFAULTS = {
     skipInstances = true,    -- no scanning inside dungeons and raids (chat is hidden there anyway)
     convertToRaid = false,   -- turn a full party into a raid to invite more
     whisper = "Hi! Invite sent for %s, come find me.",
+    -- Whisper button text per service (%s = what they asked for). Empty: the line above.
+    whispers = {
+        portal = "Hi! Portal to %s, invite sent. Come find me.",
+        portalAny = "Hi! Where do you want to go?",
+        water = "Hi! Invite sent for water, how many do you need?",
+        food = "Hi! Invite sent for food, how many do you need?",
+        enchanting = "Hi! I can do %s, bring your mats.",
+        enchAny = "Hi! Which enchant do you need?",
+        tailoring = "Hi! I can make %s, bring your mats.",
+        tailorAny = "Hi! What do you need made?",
+    },
+    greet = "Hi!",
+    muteMinutes = 5,         -- a removed request stays hidden this long if they repeat it
     thanks = "Thanks {name}, have fun!",
     thankKick = false,
     thankRemove = false,
@@ -289,12 +302,38 @@ local function Trim()
     end
 end
 
+-- Requests you removed: [key] = { till, text, ids }. The same player saying the
+-- same thing again (or asking for the same things) stays hidden until `till`.
+local muted = {}
+
+local function PlainText(text)
+    return (text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"):lower():gsub("%s+", " ")
+end
+
+local function IdSet(found)
+    local ids = {}
+    for _, f in ipairs(found or {}) do ids[#ids + 1] = f.id end
+    table.sort(ids)
+    return table.concat(ids, ",")
+end
+
 function ns.RemoveRequest(req)
     for i, r in ipairs(ns.requests) do
         if r == req then table.remove(ns.requests, i) break end
     end
     byKey[req.key] = nil
+    local mins = tonumber(ns.DB().muteMinutes) or 5
+    if mins > 0 then
+        muted[req.key] = { till = time() + mins * 60, text = PlainText(req.firstText or req.text), ids = IdSet(req.found) }
+    end
     ns.Changed()
+end
+
+local function IsMuted(key, text, found)
+    local m = muted[key]
+    if not m then return false end
+    if time() > m.till then muted[key] = nil return false end
+    return PlainText(text) == m.text or IdSet(found) == m.ids
 end
 
 function ns.ClearRequests()
@@ -405,6 +444,32 @@ local function Merge(req, found)
     end
 end
 
+-- Adds what a follow-up whisper names to their request. A real recipe or city
+-- replaces the vague "Enchanter" / "Portal (no city named)".
+function ns.FollowUp(req, more, text)
+    local specific = { enchAny = false, tailorAny = false, portalAny = false }
+    for _, f in ipairs(more) do
+        if f.group == "enchanting" then specific.enchAny = true end
+        if f.group == "tailoring" then specific.tailorAny = true end
+        if f.group == "portal" and f.id ~= "portal:any" then specific.portalAny = true end
+    end
+    for i = #req.found, 1, -1 do
+        local id = req.found[i].id
+        if (id == "enchAny" and specific.enchAny) or (id == "tailorAny" and specific.tailorAny)
+            or (id == "portal:any" and specific.portalAny) then
+            table.remove(req.found, i)
+        end
+    end
+    for i = #more, 1, -1 do
+        local id = more[i].id
+        if (id == "enchAny" or id == "tailorAny" or id == "portal:any") then table.remove(more, i) end
+    end
+    Merge(req, more)
+    req.reply = text
+    req.time = time()
+    ns.Changed()
+end
+
 function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, _, _, guid)
     local db = ns.DB()
     if not (db and db.enabled) then return end
@@ -419,8 +484,26 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
     local name = ShortName(sender)
     if name == UnitName("player") then return end
 
-    local line = ns.Match.Read(text)
     local services = ns.Services()
+    local key = name:lower()
+    local req = byKey[key]
+
+    -- A whisper from someone already in the list is their answer ("IF",
+    -- "bracer stamina"): read it with what they asked for in mind and add it
+    -- to their request, so the Link button is ready.
+    if req and source == "WHISPER" then
+        local context = ""
+        for _, f in ipairs(req.found) do
+            if f.group == "portal" then context = context .. "port " end
+            if f.group == "enchAny" or f.group == "enchanting" then context = context .. "enchant " end
+            if f.group == "tailorAny" or f.group == "tailoring" then context = context .. "tailor " end
+        end
+        local more = ns.Match.Find(ns.Match.Read(context .. text), services)
+        ns.FollowUp(req, more, text)
+        return
+    end
+
+    local line = ns.Match.Read(text)
     if ns.Match.Ignored(line) then return end
     if db.requireAsk and source ~= "WHISPER" and not ns.Match.Asking(line) then return end
     local found = ns.Match.Find(line, services)
@@ -434,9 +517,8 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
         end
     end
     if #found == 0 then return end
+    if not req and IsMuted(key, text, found) then return end
 
-    local key = name:lower()
-    local req = byKey[key]
     local isNew = not req
     if req then
         Merge(req, found)
@@ -447,7 +529,7 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
         end
         table.insert(ns.requests, 1, req)
     else
-        req = { key = key, name = name, full = sender, found = found, text = text, time = time(),
+        req = { key = key, name = name, full = sender, found = found, text = text, firstText = text, time = time(),
             source = SourceLabel(source, channel), status = "New" }
         byKey[key] = req
         table.insert(ns.requests, 1, req)

@@ -78,6 +78,8 @@ local function BuildRow(i)
     row.msg:SetTextColor(0.65, 0.65, 0.65)
 
     -- Buttons along the bottom, sharing the width.
+    row.greet = Btn(row, "Hi", 40, function() if row.req then ns.UI.Greet(row.req) end end,
+        "Whispers your greeting (Options, Messages).")
     row.invite = Btn(row, "Invite", 60, function()
         if not row.req then return end
         if ns.InGroup(row.req.name) then ns.UI.Kick(row.req) else ns.Invite(row.req, true) end
@@ -90,7 +92,8 @@ local function BuildRow(i)
         "Whispers your thank-you line (set it in Options).")
     row.remove = Btn(row, "x", 20, function() if row.req then ns.RemoveRequest(row.req) end end, "Remove this request.")
     row.remove:SetPoint("BOTTOMRIGHT", -5, 5)
-    row.invite:SetPoint("BOTTOMLEFT", 9, 5)
+    row.greet:SetPoint("BOTTOMLEFT", 9, 5)
+    row.invite:SetPoint("LEFT", row.greet, "RIGHT", 2, 0)
     row.whisper:SetPoint("LEFT", row.invite, "RIGHT", 2, 0)
     row.link:SetPoint("LEFT", row.whisper, "RIGHT", 2, 0)
     row.thanks:SetPoint("LEFT", row.link, "RIGHT", 2, 0)
@@ -113,8 +116,9 @@ end
 -- The four main buttons stretch with the list's width. Link is greyed out
 -- when the request names no recipe (portals, water, "LF enchanter").
 local function LayoutButtons(row)
-    local width = (row:GetWidth() or (W - 12)) - 9 - 5 - 20 - 2 * 5
+    local width = (row:GetWidth() or (W - 12)) - 9 - 5 - 20 - 2 * 5 - 32
     local each = math.max(40, math.floor(width / 4))
+    row.greet:SetWidth(30)
     row.invite:SetWidth(each)
     row.whisper:SetWidth(each)
     row.link:SetWidth(each)
@@ -151,8 +155,10 @@ local function BuildCompactRow(i)
         if ns.InGroup(row.req.name) then ns.UI.Kick(row.req) else ns.Invite(row.req, true) end
     end)
     row.invite:SetPoint("RIGHT", row.whisper, "LEFT", -3, 0)
+    row.greet = B("Hi", 26, function() if row.req then ns.UI.Greet(row.req) end end, "Whispers your greeting.")
+    row.greet:SetPoint("RIGHT", row.invite, "LEFT", -3, 0)
     row.status = Text(row, "GameFontHighlightSmall", "RIGHT")
-    row.status:SetPoint("RIGHT", row.invite, "LEFT", -6, 0)
+    row.status:SetPoint("RIGHT", row.greet, "LEFT", -6, 0)
     row.status:SetWidth(56)
     row.line = Text(row, "GameFontHighlight")
     row.line:SetPoint("LEFT", 9, 0)
@@ -189,7 +195,7 @@ local function LayoutCompact()
         row:SetHeight(CROW_H)
         row:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -HEADER_H - 4 - (i - 1) * (CROW_H + CROW_GAP))
         row:SetPoint("RIGHT", frame, "RIGHT", -4, 0)
-        for _, b in ipairs({ row.remove, row.thanks, row.link, row.whisper, row.invite }) do b:SetHeight(bh) end
+        for _, b in ipairs({ row.remove, row.thanks, row.link, row.whisper, row.invite, row.greet }) do b:SetHeight(bh) end
     end
 end
 
@@ -213,6 +219,14 @@ local function Fit()
     end
 end
 
+-- Their message, plus their whispered answer when they sent one.
+local function Said(req)
+    local function Plain(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1")) end
+    local out = Plain(req.text)
+    if req.reply then out = out .. "  |cff69ccf0> " .. Plain(req.reply) .. "|r" end
+    return out
+end
+
 local function RenderCompact(list, colors)
     for _, row in ipairs(rows) do row:Hide() end
     for i, row in ipairs(crows) do
@@ -224,7 +238,7 @@ local function RenderCompact(list, colors)
             row.accent:SetColorTexture(Hex(cc))
             local labels = {}
             for _, f in ipairs(req.found) do labels[#labels + 1] = f.label end
-            local msg = req.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1")
+            local msg = Said(req)
             row.line:SetText(("|c%s%s|r %s  |cffffd100%s|r  |cff909090%s|r"):format(cc, req.name, ns.LevelText(req),
                 table.concat(labels, ", "), msg))
             row.status:SetText(("|c%s%s|r"):format(colors[req.status] or "ffffffff", req.status))
@@ -258,7 +272,7 @@ local function Render()
             local labels = {}
             for _, f in ipairs(req.found) do labels[#labels + 1] = f.label end
             row.wants:SetText(table.concat(labels, ", "))
-            row.msg:SetText((req.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1")))
+            row.msg:SetText(Said(req))
             local inGroup = ns.InGroup(req.name)
             row.invite:SetText(inGroup and "Kick" or "Invite")
             row.link:SetEnabled(ns.UI.HasLink(req))

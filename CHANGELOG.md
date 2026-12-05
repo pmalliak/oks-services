@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.6
+
+- Options sorted into sections: Chat, Channels, Invites, Messages, Side list & button, Sound.
+- Whisper text per service (portal to a city, portal with no city, water, food, enchant, enchanter, tailoring, tailor), set in Options > Messages.
+- When someone already in the list whispers you their answer ("IF", "bracer deflection"), their request is updated: the city or recipe replaces the vague one, the Link button is ready, and their reply shows on the card.
+- New Hi button: whispers your greeting (default "Hi!").
+- A request you remove stays hidden for 5 minutes if the same player repeats it (Options > Chat).
+- The level is only shown when it is known (no more "Lv ?").
+
 ## 0.3.5
 
 - Portal requests to the city you are standing in are skipped (in Stormwind, "LF port to SW" is ignored). Switch it off in Options: "Skip portals to the city I am in".

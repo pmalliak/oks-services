@@ -63,7 +63,7 @@ end
 
 -- "Lv 37" plus the water or food rank that fits, when they asked for it.
 function ns.LevelText(req)
-    if not req.level then return "|cff808080Lv ?|r" end
+    if not req.level then return "" end
     local hints = {}
     for _, f in ipairs(req.found) do
         if f.group == "water" then hints[#hints + 1] = Best(WATER, req.level) end
