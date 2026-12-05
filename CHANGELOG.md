@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.8
+
+- Portal button: on a request for a portal to a city you have, the Link button becomes Portal and casts it with one click (window and side list). In combat it goes back to Link until combat ends.
+
 ## 0.4.7
 
 - Fix: wrong city check said "not in your group" for players who had joined. It now finds them by GUID, by name without the realm, or as the only other member of your party.

@@ -244,6 +244,7 @@ local function RenderCompact(list, colors)
             row.status:SetText(("|c%s%s|r"):format(colors[req.status] or "ffffffff", req.status))
             row.invite:SetText(ns.InviteLabel(req))
             row.link:SetEnabled(ns.UI.HasLink(req))
+            if ns.UpdateCast then ns.UpdateCast(row.link, req) end
         end
     end
 end
@@ -276,6 +277,7 @@ local function Render()
             local inGroup = ns.InGroup(req.name)
             row.invite:SetText(ns.InviteLabel(req))
             row.link:SetEnabled(ns.UI.HasLink(req))
+            if ns.UpdateCast then ns.UpdateCast(row.link, req) end
         end
     end
     local db = ns.DB()

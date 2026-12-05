@@ -385,6 +385,7 @@ local function RenderRequests()
             row.invite:SetEnabled(not inGroup)
             row.invite:SetText(ns.InviteLabel(req))
             row.link:SetEnabled(HasLink(req))
+            if ns.UpdateCast then ns.UpdateCast(row.link, req) end
         end
     end
     page.empty:SetShown(#list == 0)
