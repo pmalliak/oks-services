@@ -61,6 +61,7 @@ local DEFAULTS = {
         tailorAny = "Hi! What do you need made?",
     },
     greet = "Hi!",
+    quickReplies = "What do you need?; Whatever you want, all free, tips welcome!; Bring your mats and come to me.; Invite sent, accept please.",
     muteMinutes = 5,         -- a removed request stays hidden this long if they repeat it
     thanks = "Thanks {name}, have fun!",
     thankKick = false,

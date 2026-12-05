@@ -84,8 +84,8 @@ local function BuildRow(i)
         if not row.req then return end
         if ns.InGroup(row.req.name) then ns.UI.Kick(row.req) else ns.InviteOrJoin(row.req) end
     end)
-    row.whisper = Btn(row, "Whisper", 60, function() if row.req then ns.UI.Whisper(row.req) end end,
-        "Puts your whisper line in the chat box; press Enter to send.")
+    row.whisper = Btn(row, "Whisper", 60, function(self) if row.req then ns.UI.Whisper(row.req, self) end end,
+        "Menu of whisper lines: your line for their service and your quick replies, sent with one click.")
     row.link = Btn(row, "Link", 50, function(self) if row.req then ns.UI.Link(row.req, self) end end,
         "Whispers them the link of the recipe they asked for. Greyed out when they named no recipe (portals, water, \"LF enchanter\").")
     row.thanks = Btn(row, "Thanks", 60, function() if row.req then ns.UI.Thank(row.req) end end,
@@ -148,7 +148,7 @@ local function BuildCompactRow(i)
     row.thanks:SetPoint("RIGHT", row.remove, "LEFT", -3, 0)
     row.link = B("Link", 36, function(self) if row.req then ns.UI.Link(row.req, self) end end, "Whispers them the link of the recipe they asked for. Greyed out when they named no recipe (portals, water, \"LF enchanter\").")
     row.link:SetPoint("RIGHT", row.thanks, "LEFT", -3, 0)
-    row.whisper = B("W", 26, function() if row.req then ns.UI.Whisper(row.req) end end, "Puts your whisper line in the chat box.")
+    row.whisper = B("W", 26, function(self) if row.req then ns.UI.Whisper(row.req, self) end end, "Menu of whisper lines: your line for their service and your quick replies.")
     row.whisper:SetPoint("RIGHT", row.link, "LEFT", -3, 0)
     row.invite = B("Invite", 48, function()
         if not row.req then return end

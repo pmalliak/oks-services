@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- Whisper button opens a menu: your line for their service, then your quick replies ("What do you need?", "Whatever you want, all free, tips welcome!"...), sent with one click. "Type my own..." opens the chat box. Edit the quick replies in Options, Messages (split with ;).
+
 ## 0.4.1
 
 - Fix: 0.4.0 had a typo in Match.lua that stopped the addon loading. Use this one.

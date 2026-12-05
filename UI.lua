@@ -108,7 +108,8 @@ local function Fill(fmt, req, what)
     return fmt
 end
 
-local function Whisper(req)
+-- The whisper line for this request's service, filled in.
+local function ServiceLine(req)
     local db = ns.DB()
     local labels, fmt = {}, nil
     for _, f in ipairs(req.found) do
@@ -118,12 +119,47 @@ local function Whisper(req)
         local own = key and db.whispers and db.whispers[key]
         if not fmt and own and own ~= "" then fmt = own end
     end
-    local msg = Fill(fmt or db.whisper, req, table.concat(labels, ", "))
-    if ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. req.full .. " " .. msg) end
+    return Fill(fmt or db.whisper, req, table.concat(labels, ", ")), table.concat(labels, ", ")
+end
+
+function ns.QuickReplies()
+    local out = {}
+    for line in (ns.DB().quickReplies or ""):gmatch("[^;\n]+") do
+        line = strtrim(line)
+        if line ~= "" then out[#out + 1] = line end
+    end
+    return out
+end
+
+local Send
+
+-- The Whisper button: a menu of lines to send with one click (the line for
+-- their service, then your quick replies), or type your own in the chat box.
+local function Whisper(req, owner)
+    local line, what = ServiceLine(req)
+    if not (MenuUtil and MenuUtil.CreateContextMenu and owner) then
+        if ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. req.full .. " " .. line) end
+        return
+    end
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle("Whisper " .. req.name)
+        local seen = {}
+        local function Add(text)
+            if text == "" or seen[text] then return end
+            seen[text] = true
+            root:CreateButton(text, function() Send(req, text) end)
+        end
+        Add(line)
+        for _, q in ipairs(ns.QuickReplies()) do Add(Fill(q, req, what)) end
+        root:CreateDivider()
+        root:CreateButton("|cff999999Type my own...|r", function()
+            if ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. req.full .. " ") end
+        end)
+    end)
 end
 
 -- Sends a whisper from your click; if the game refuses, it goes in the chat box.
-local function Send(req, msg)
+function Send(req, msg)
     if not msg or msg == "" then return end
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
     local ok = send and pcall(send, msg, "WHISPER", nil, req.full)
@@ -296,7 +332,7 @@ local function BuildRequestRow(page, i)
     row.link = Button(row, "Link", 40, function(self) if row.req then Link(row.req, self) end end)
     row.link:SetPoint("RIGHT", row.thanks, "LEFT", -2, 0)
     Tooltip(row.link, "Link recipe", "Whispers them the link of the recipe they asked for, so they can see the mats. When they did not say which rank (Minor, Greater...), a menu lets you pick one or all.")
-    row.whisper = Button(row, "Whisper", 60, function() if row.req then Whisper(row.req) end end)
+    row.whisper = Button(row, "Whisper", 60, function(self) if row.req then Whisper(row.req, self) end end)
     row.whisper:SetPoint("RIGHT", row.link, "LEFT", -2, 0)
     row.invite = Button(row, "Invite", 50, function() if row.req then ns.InviteOrJoin(row.req) end end)
     Tooltip(row.invite, "Invite", "Invites them. When they are already in a group, it says Join and asks to join theirs.")
@@ -842,7 +878,8 @@ local function BuildOptionsPage(parent)
 
     -- 4. Messages -------------------------------------------------------------
     local msg = Section("Messages")
-    Note(msg, "Whisper puts the text in your chat box. Greet and Thanks send it from your click. %s = what they asked for, {name} = their name.")
+    Note(msg, "Whisper opens a menu: the line for their service, then your quick replies, sent with one click. %s = what they asked for, {name} = their name.")
+    Field(msg, "Quick replies", 300, function() return db.quickReplies end, function(v) db.quickReplies = v end, "Lines in the Whisper menu, split with ; (semicolon).")
     Field(msg, "Greet", 230, function() return db.greet end, function(v) db.greet = v end, "Sent by the Hi button.")
     Field(msg, "Thanks", 230, function() return db.thanks end, function(v) db.thanks = v end, "Sent by the Thanks button.")
     Toggle(msg, "Thanks also removes them from the group", function() return db.thankKick end, function(v) db.thankKick = v end)
