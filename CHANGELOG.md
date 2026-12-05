@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.12
+
+- Options, Messages: "Greet automatically when they join". Your greeting goes out by itself once they join (party chat or whisper, per the party chat switch), after the wrong city check, so nobody is greeted and then kicked.
+
 ## 0.4.11
 
 - "I travel" switch on each recipe (Services tab): requests for that recipe are never kicked by the wrong city check, for recipes worth going to them.

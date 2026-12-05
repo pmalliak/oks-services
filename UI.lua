@@ -168,17 +168,22 @@ end
 
 -- Greet: whispers, or says it in party/raid chat when that switch is on and
 -- they are already in your group (until they join it stays a whisper).
-local function Greet(req)
+-- `auto`: sent by the addon on join, so never falls back to the chat box.
+local function Greet(req, auto)
     local db = ns.DB()
     local text = Fill(db.greet or "Hi!", req, "")
-    if db.greetParty and ns.InGroup(req.name) and text ~= "" then
-        local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    if text == "" then return end
+    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    if db.greetParty and ns.InGroup(req.name) then
         local chan = (IsInRaid and IsInRaid()) and "RAID" or "PARTY"
         local ok = send and pcall(send, text, chan)
-        if not ok and ChatFrame_OpenChat then ChatFrame_OpenChat((chan == "RAID" and "/ra " or "/p ") .. text) end
+        if not ok and not auto and ChatFrame_OpenChat then ChatFrame_OpenChat((chan == "RAID" and "/ra " or "/p ") .. text) end
+    elseif auto then
+        if send then pcall(send, text, "WHISPER", nil, req.full) end
     else
         Send(req, text)
     end
+    req.greeted = true
     if req.status == "New" then req.status = "Greeted"; ns.Changed() end
 end
 
@@ -935,6 +940,7 @@ local function BuildOptionsPage(parent)
     Note(msg, "Whisper opens a menu: the line for their service, then your quick replies, sent with one click. %s = what they asked for, {name} = their name.")
     Field(msg, "Quick replies", 300, function() return db.quickReplies end, function(v) db.quickReplies = v end, "Lines in the Whisper menu, split with ; (semicolon).")
     Field(msg, "Greet", 230, function() return db.greet end, function(v) db.greet = v end, "Sent by the Hi button.")
+    Toggle(msg, "Greet automatically when they join", function() return db.greetOnJoin end, function(v) db.greetOnJoin = v end)
     Toggle(msg, "Greet in party chat (once they joined)", function() return db.greetParty end, function(v) db.greetParty = v end)
     Field(msg, "Yell: enchanting", 300, function() return db.yellEnch end, function(v) db.yellEnch = v end, "Yell button, Enchanting. Macro: /svc yell ench")
     Field(msg, "Yell: portals & water", 300, function() return db.yellPort end, function(v) db.yellPort = v end, "Yell button, Portals and water. Macro: /svc yell port")

@@ -61,6 +61,7 @@ local DEFAULTS = {
         tailorAny = "Hi! What do you need made?",
     },
     greet = "Hi!",
+    greetOnJoin = false,     -- greet by itself when someone you invited joins
     greetParty = false,      -- Hi button: party chat instead of a whisper once they are in your group
     yellEnch = "Enchanter here! All free, tips welcome. Whisper me what you need.",
     yellPort = "Mage portals to all cities and free water! Tips welcome. Whisper me \"port\" and the city, or \"water\".",
@@ -619,6 +620,19 @@ function ns.CheckCity(req, tries)
     ns.Changed()
 end
 
+-- Greet on join: once the wrong city check is done (so nobody is greeted and
+-- then kicked), say your greeting. Waits up to 10 seconds for the check.
+function ns.GreetOnJoin(req, tries)
+    local db = ns.DB()
+    if not db.greetOnJoin or req.greeted or not ns.UI then return end
+    tries = (tries or 0) + 1
+    if db.wrongCityKick and not req.cityChecked and tries < 10 then
+        return C_Timer.After(1, function() ns.GreetOnJoin(req, tries) end)
+    end
+    if not ns.InGroup(req.name) or (req.status or ""):find("^Wrong city") then return end
+    ns.UI.Greet(req, true)
+end
+
 -- Chat ---------------------------------------------------------------------
 
 -- The portal city you are in now (nil outside the portal cities).
@@ -833,6 +847,7 @@ function ns.OnSystem(text)
                 if e[2] == "Joined" then
                     req.joined = time()
                     C_Timer.After(1, function() ns.CheckCity(req) end)
+                    C_Timer.After(1.5, function() ns.GreetOnJoin(req) end)
                 end
                 ns.Changed()
             end
@@ -883,6 +898,7 @@ events:SetScript("OnEvent", function(_, event, ...)
                     r.status = "Joined"
                     r.joined = r.joined or time()
                     C_Timer.After(1, function() ns.CheckCity(r) end)
+                    C_Timer.After(1.5, function() ns.GreetOnJoin(r) end)
                 end
             elseif r.status == "Joined" or r.status == "In group" then
                 r.status = "Left"
