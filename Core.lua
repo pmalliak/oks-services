@@ -73,7 +73,8 @@ local DEFAULTS = {
     histPeriod = 2,
     histFilter = "all",
     autoJoin = true,         -- auto-invite found them already in a group and you are solo: ask to join theirs
-    wrongCityKick = true,    -- when you are in a city: kick a new member who is somewhere else
+    wrongCityKick = true,
+    travelRecipes = {},      -- [recipe id] = true: you go to them, no wrong city kick    -- when you are in a city: kick a new member who is somewhere else
     wrongCityMsg = "Sorry, I am in {city}.",
     clickInvite = false,     -- set when the game blocks invites from chat: invite with the panel button only
     services = {
@@ -585,6 +586,11 @@ function ns.CheckCity(req, tries)
     if not db.wrongCityKick or req.cityChecked then return end
     if req.joined and time() - req.joined > 10 then req.cityChecked = true return end
     if not ns.CityHere() or not ns.InGroup(req.name) then req.cityChecked = true return end
+    -- Recipes you travel for (Services tab, "I travel"): never kicked for being elsewhere.
+    for _, f in ipairs(req.found or {}) do
+        local id = type(f.id) == "string" and tonumber(f.id:match("^recipe:(%d+)$"))
+        if id and db.travelRecipes and db.travelRecipes[id] then req.cityChecked = true return end
+    end
     local same, how, where = ns.SameZone(req)
     if same == nil then
         tries = (tries or 0) + 1

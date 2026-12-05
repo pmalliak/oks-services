@@ -572,6 +572,8 @@ local function SvcEntries()
                         return table.concat(parts, ", ")
                     end
                     list[#list + 1] = { kind = "toggle", indent = 2, label = label, recipe = id,
+                        travel = function() return db.travelRecipes[id] end,
+                        setTravel = function(v) db.travelRecipes[id] = v or nil end,
                         get = function() return ns.RecipeOn(key, id, r.name) end,
                         set = function(v) db.recipeOff[id] = (not v) or nil end,
                         keys = function() return db.recipeKeys[id] end,
@@ -619,6 +621,14 @@ local function BuildSvcRow(page, i)
         end
     end)
     row.invite:SetPoint("RIGHT", row, "RIGHT", -160, 0)
+    row.travel = Check(row, "I travel", function(_, v)
+        if row.entry and row.entry.setTravel then
+            row.entry.setTravel(v)
+            ns.Changed()
+        end
+    end)
+    row.travel:SetPoint("RIGHT", row, "RIGHT", -160, 0)
+    Tooltip(row.travel, "I travel", "On: someone who asks for this and joins from another city is not kicked by the wrong city check. For recipes worth going to them.")
     Tooltip(row.invite, "Auto-invite", "On: people asking for this are invited right away. Off: they are only listed and you click Invite.\n\nNeeds \"Invite automatically\" on in Options (or the Auto-invite button on the Requests tab).")
     row.keys = Button(row, "Words", 60, function()
         local e = row.entry
@@ -696,6 +706,8 @@ local function RenderServices()
             row.check:SetShown((not isHeader and not isAdd) or headerCheck)
             row.fold:SetShown(isHeader and e.fold ~= nil and e.get() and true or false)
             row.invite:SetShown(e.setInvite ~= nil)
+            row.travel:SetShown(e.setTravel ~= nil)
+            if e.setTravel then row.travel:SetChecked(e.travel() and true or false) end
             row.keys:SetShown(e.setKeys ~= nil)
             row.del:SetShown(e.custom ~= nil)
             if isHeader then

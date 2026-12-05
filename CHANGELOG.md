@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.11
+
+- "I travel" switch on each recipe (Services tab): requests for that recipe are never kicked by the wrong city check, for recipes worth going to them.
+
 ## 0.4.10
 
 - Wrong city whisper can say where you are: {city} becomes your city. New default "Sorry, I am in {city}." (the old default switches over by itself; your own text stays).
