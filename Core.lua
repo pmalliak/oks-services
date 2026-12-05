@@ -62,6 +62,8 @@ local DEFAULTS = {
     },
     greet = "Hi!",
     greetParty = false,      -- Hi button: party chat instead of a whisper once they are in your group
+    yellEnch = "Enchanter here! All free, tips welcome. Whisper me what you need.",
+    yellPort = "Mage portals to all cities and free water! Tips welcome. Whisper me \"port\" and the city, or \"water\".",
     quickReplies = "What do you need?; Whatever you want, all free, tips welcome!; Bring your mats and come to me.; Invite sent, accept please.",
     muteMinutes = 5,         -- a removed request stays hidden this long if they repeat it
     thanks = "Thanks {name}, have fun!",
@@ -444,6 +446,27 @@ local function AutoInvite(req)
     ns.Invite(req, false)
 end
 
+-- Yell ----------------------------------------------------------------------
+-- Your advert for enchanting or portals, in /yell. The game only lets a yell
+-- go out from a click or key press, so this runs from a button or /svc yell.
+function ns.Yell(kind)
+    local db = ns.DB()
+    local text = kind == "port" and db.yellPort or db.yellEnch
+    if not text or strtrim(text) == "" then return end
+    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    local ok = send and pcall(send, text, "YELL")
+    if not ok and ChatFrame_OpenChat then ChatFrame_OpenChat("/y " .. text) end
+end
+
+function ns.YellMenu(owner)
+    if not (MenuUtil and MenuUtil.CreateContextMenu and owner) then return ns.Yell("ench") end
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle("Yell")
+        root:CreateButton("Enchanting", function() ns.Yell("ench") end)
+        root:CreateButton("Portals and water", function() ns.Yell("port") end)
+    end)
+end
+
 -- Wrong city -----------------------------------------------------------------
 -- When you stand in a city and someone you invited joins from somewhere else,
 -- they are kicked and get your "wrong city" whisper. Unknown zone = left alone.
@@ -819,6 +842,10 @@ SlashCmdList.OKSSERVICES = function(msg)
         local on = not ns.DB().trackerLocked
         if ns.SetTrackerLocked then ns.SetTrackerLocked(on) end
         ns.Print(on and "Side list locked." or "Side list unlocked.")
+    elseif msg == "yell ench" or msg == "yell enchant" or msg == "yell enchanting" then
+        ns.Yell("ench")
+    elseif msg == "yell port" or msg == "yell portal" or msg == "yell portals" then
+        ns.Yell("port")
     elseif msg == "history" or msg == "stats" then
         if ns.ShowTab then ns.ShowPanel(); ns.ShowTab(4) end
     elseif msg == "services" then

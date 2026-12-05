@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4
+
+- Yell button (Requests tab and side list header): yells your Enchanting or Portals and water advert. Edit both lines in Options, Messages. Macros: /svc yell ench, /svc yell port.
+
 ## 0.4.3
 
 - Options, Messages: "Greet in party chat (once they joined)". The Hi button says your greeting in party (or raid) chat when they are in your group; before that it still whispers.

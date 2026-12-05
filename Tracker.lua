@@ -369,7 +369,10 @@ local function Build()
         Render()
     end, "Auto-inv: people are invited as soon as they ask (for services with Auto-invite on). Manual: they are only listed and you click Invite. Click to switch.", "Invites")
     frame.inv:SetPoint("RIGHT", frame.mode, "LEFT", -6, 0)
-    frame.title:SetPoint("RIGHT", frame.inv, "LEFT", -4, 0)
+    local yell = S.IconButton(header, "Yell", function(self) ns.YellMenu(self) end,
+        "Yells your enchanting or portals and water advert (text in Options, Messages).", "Yell")
+    yell:SetPoint("RIGHT", frame.inv, "LEFT", -6, 0)
+    frame.title:SetPoint("RIGHT", yell, "LEFT", -4, 0)
 
     frame.empty = Text(frame, "GameFontDisableSmall", "CENTER")
     frame.empty:SetPoint("TOPLEFT", 12, -HEADER_H - 20)
