@@ -344,6 +344,36 @@ local function NamesEnchant(line)
 end
 M.NamesEnchant = NamesEnchant
 
+function M.IsSlot(t)
+    for _, s in ipairs(ALL_SLOTS) do if s == t then return true end end
+    return false
+end
+
+-- True when the line asks for more than this enchant gives: a higher rank word
+-- ("greater agility" when you know plain Agility) or a bigger number next to
+-- the effect ("+7 agility" when yours gives 5).
+local function TooStrong(line, r)
+    if r.group ~= "enchanting" then return false end
+    if r.rank then
+        for _, w in ipairs(line.words) do
+            if RANK[w] and RANK[w] > r.rank and w ~= "mighty" then return true end
+        end
+    end
+    if r.amount and r.effect then
+        local canon = line.canon
+        for i, w in ipairs(line.words) do
+            local n = tonumber(w)
+            if n and n > r.amount and n < 1000 then
+                for d = -2, 2 do
+                    if d ~= 0 and r.effect[canon[i + d] or ""] then return true end
+                end
+            end
+        end
+    end
+    return false
+end
+M.TooStrong = TooStrong
+
 function M.Find(line, services)
     local found = {}
     local function Add(id, label, group, spell, item)
@@ -370,8 +400,8 @@ function M.Find(line, services)
     local crafted = false
     for _, r in ipairs(services.recipes) do
         local hit = (r.spell and line.spells[r.spell]) or (r.item and line.items[r.item])
-            or (r.rules and AnyRule(line, r.rules))
-            or (r.phrase and #r.phrase > 4 and line.low:find(r.phrase, 1, true))
+            or (((r.rules and AnyRule(line, r.rules))
+            or (r.phrase and #r.phrase > 4 and line.low:find(r.phrase, 1, true))) and not TooStrong(line, r))
         if hit then
             crafted = true
             Add("recipe:" .. r.id, r.label, r.group, r.spell or r.id, r.item)

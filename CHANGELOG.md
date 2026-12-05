@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.10
+
+- An enchant request asking for more than you can do is skipped: a bigger number ("+7 agility boots" when yours gives +5) or a higher rank word ("greater agility" when you only know the plain one).
+
 ## 0.3.9
 
 - Wrong city kick: while you are in a city, someone you invited who joins from another zone is kicked and gets your whisper (default "Sorry, wrong city."). Options, Invites. If the game cannot tell where they are, they stay.

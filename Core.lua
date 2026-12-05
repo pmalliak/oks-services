@@ -156,6 +156,23 @@ end
 
 -- The services you offer, ready for Match.Find --------------------------------
 
+-- How much an enchant gives, from its tooltip text ("... Agility by 7").
+-- nil until the game has the text loaded.
+local amountCache = {}
+local function EnchantAmount(id)
+    if amountCache[id] then return amountCache[id] end
+    local get = (C_Spell and C_Spell.GetSpellDescription) or GetSpellDescription
+    if not get then return nil end
+    local ok, text = pcall(get, id)
+    if not ok or type(text) ~= "string" or (issecretvalue and issecretvalue(text)) or text == "" then
+        if C_Spell and C_Spell.RequestLoadSpellData then pcall(C_Spell.RequestLoadSpellData, id) end
+        return nil
+    end
+    local n = tonumber(text:match("by (%d+)") or text:match("%+(%d+)") or text:match("(%d+)"))
+    amountCache[id] = n
+    return n
+end
+
 local function RecipeLabel(group, name)
     if group == "enchanting" then return (name:gsub("^Enchant ", "")) end
     return name
@@ -238,6 +255,15 @@ function ns.Services()
                     elseif group == "enchanting" then
                         entry.rules = ns.Match.EnchantRules(r.name)
                         if not entry.rules then entry.phrase = ns.Match.ItemPhrase(r.name) end
+                        local _, rank = ns.Match.Family(group, r.name)
+                        entry.rank = rank
+                        entry.amount = EnchantAmount(id)
+                        if entry.rules then
+                            entry.effect = {}
+                            for i, t in ipairs(entry.rules[1]) do
+                                if not ns.Match.IsSlot(t) then entry.effect[t] = true end
+                            end
+                        end
                     else
                         entry.phrase = ns.Match.ItemPhrase(r.name)
                     end
