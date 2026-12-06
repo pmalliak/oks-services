@@ -73,6 +73,7 @@ local DEFAULTS = {
     history = {},            -- History tab log (History.lua)
     histPeriod = 2,
     histFilter = "all",
+    sureOnly = true,         -- auto-invite only clear asks ("LF", "need", "WTB", whispers); others wait for your click
     autoJoin = true,         -- auto-invite found them already in a group and you are solo: ask to join theirs
     wrongCityKick = true,
     travelRecipes = {},      -- [recipe id] = true: you go to them, no wrong city kick    -- when you are in a city: kick a new member who is somewhere else
@@ -447,6 +448,10 @@ local function AutoInvite(req)
     end
     if not wants then return end
     if ns.InGroup(req.name) then return SetStatus(req, "In group") end
+    if db.sureOnly and not req.sure then
+        if req.status == "New" then SetStatus(req, "Not sure") end
+        return
+    end
     local last = lastInvite[req.key]
     if last and time() - last < db.cooldown then return end
     req.autoInvited = true
@@ -767,6 +772,7 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
     if not req and IsMuted(key, text, found) then return end
 
     local isNew = not req
+    local sure = source == "WHISPER" or ns.Match.SureAsk(line)
     if req then
         Merge(req, found)
         req.text, req.time, req.source = text, time(), SourceLabel(source, channel)
@@ -788,6 +794,7 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
     if ns.InGroup(name) then req.status = "In group" end
     if ns.UpdateLevels then pcall(ns.UpdateLevels) end
     Trim()
+    if sure then req.sure = true end
     if isNew and ns.History then pcall(ns.History.Add, req) end
     AutoInvite(req)
     if isNew then

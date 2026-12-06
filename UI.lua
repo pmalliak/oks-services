@@ -14,7 +14,7 @@ local reqOffset, svcOffset = 0, 0
 
 local STATUS_COLOR = {
     New = "ffffffff", Invited = "ff33bbff", Joined = "ff33ff66", ["In group"] = "ff33ff66",
-    Declined = "ffff5555", ["In a group"] = "ffff9933", ["Join asked"] = "ff33bbff", ["Wrong city"] = "ffff7744", ["Wrong city, kick"] = "ffff7744", ["Not found"] = "ffff5555", Left = "ff999999",
+    Declined = "ffff5555", ["In a group"] = "ffff9933", ["Join asked"] = "ff33bbff", ["Not sure"] = "ffbbbbbb", ["Wrong city"] = "ffff7744", ["Wrong city, kick"] = "ffff7744", ["Not found"] = "ffff5555", Left = "ff999999",
     ["Group full"] = "ffff9933", ["Raid full"] = "ffff9933", ["Not leader"] = "ffff9933", Error = "ffff5555",
     Thanked = "ffff80ff", Greeted = "ffffd100",
 }
@@ -927,6 +927,7 @@ local function BuildOptionsPage(parent)
     -- 3. Invites --------------------------------------------------------------
     local inv = Section("Invites")
     Opt(inv, "autoInvite", "Invite automatically", "Master switch. Each service also has its own Auto-invite switch on the Services tab.")
+    Opt(inv, "sureOnly", "Only auto-invite clear asks", "Auto-invites only lines with LF, need, WTB, looking for, can someone... (and whispers or recipe links). Others, like \"anyone?\" or \"pls\" alone, are listed as Not sure for you to click Invite.")
     Opt(inv, "convertToRaid", "Turn a full party into a raid")
     Field(inv, "Invite again after (sec)", 50, function() return db.cooldown end,
         function(v) db.cooldown = math.max(0, tonumber(v) or db.cooldown) end, "Stops repeat invites when someone asks twice.")

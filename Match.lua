@@ -348,6 +348,17 @@ function M.Ignored(line)
     return HasWordOrPhrase(line, ignoreWords) ~= nil or GroupAd(line) or MenuAd(line) or OfferAd(line)
 end
 
+-- A clear ask: "LF", "need", "WTB", "looking for", "can someone"... or a
+-- recipe link. "anyone?", "pls" or a bare question are less sure.
+local SURE = {}
+for _, p in ipairs({ "lf", "looking for", "wtb", "need", "needs", "needed", "can i get", "can i have",
+    "can someone", "can anyone", "can somebody", "can anybody", "anyone can", "who can", "could someone",
+    "could anyone", "could i get" }) do SURE[p] = true end
+function M.SureAsk(line)
+    if next(line.spells) or next(line.items) then return true end
+    return HasWordOrPhrase(line, SURE) ~= nil
+end
+
 function M.Asking(line)
     return line.question or HasWordOrPhrase(line, askWords) ~= nil
 end
