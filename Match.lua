@@ -314,8 +314,38 @@ local function MenuAd(line)
     return false
 end
 
+-- A seller offers: "I can enchant it for ya", "I do ports", "anyone want
+-- their weapon enchanted?", "who needs water?". A buyer asks for one thing.
+local OFFER_VERB = { can = true, will = true, ["do"] = true, make = true, craft = true, offer = true,
+    sell = true, selling = true, offering = true }
+local SERVICE_TOKEN = { ENCH = true, TAILOR = true, PORT = true, WATER = true, FOOD = true }
+local BUYER_WORD = { pay = true, tip = true, buy = true, give = true, need = true, get = true, use = true }
+local WANT = { want = true, wants = true, need = true, needs = true, ["wanna"] = true }
+local function OfferAd(line)
+    local w, c = line.words, line.canon
+    for i = 1, #w do
+        -- "i can enchant", "i do ports", "ill make water", "i can do enchants"
+        if (w[i] == "i" or w[i] == "ill" or w[i] == "im") and OFFER_VERB[w[i + 1] or ""] then
+            for k = i + 2, math.min(#w, i + 4) do
+                if BUYER_WORD[w[k]] then break end    -- "i will pay for a port", "i can tip"
+                if SERVICE_TOKEN[c[k]] then return true end
+            end
+        end
+        -- "ill enchant it", "ill port you"
+        if w[i] == "ill" and SERVICE_TOKEN[c[i + 1] or ""] then return true end
+        -- "anyone want / anybody need / who needs" followed by a service or "their/your"
+        if (w[i] == "anyone" or w[i] == "anybody" or w[i] == "who" or w[i] == "whos") and WANT[w[i + 1] or ""] then
+            for k = i + 2, math.min(#w, i + 6) do
+                if SERVICE_TOKEN[c[k]] or w[k] == "their" or w[k] == "your" or w[k] == "ur" then return true end
+            end
+        end
+    end
+    return false
+end
+M.OfferAd = OfferAd
+
 function M.Ignored(line)
-    return HasWordOrPhrase(line, ignoreWords) ~= nil or GroupAd(line) or MenuAd(line)
+    return HasWordOrPhrase(line, ignoreWords) ~= nil or GroupAd(line) or MenuAd(line) or OfferAd(line)
 end
 
 function M.Asking(line)

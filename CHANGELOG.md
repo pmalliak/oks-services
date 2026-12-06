@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.13
+
+- Skips people offering a service instead of asking for one: "I can enchant it for ya", "I do ports", "anyone want their weapon enchanted?", "who needs water?". Buyers like "i will pay for a port" or "who can enchant crusader?" still count.
+
 ## 0.4.12
 
 - Options, Messages: "Greet automatically when they join". Your greeting goes out by itself once they join (party chat or whisper, per the party chat switch), after the wrong city check, so nobody is greeted and then kicked.
