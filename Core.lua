@@ -73,7 +73,7 @@ local DEFAULTS = {
     history = {},            -- History tab log (History.lua)
     histPeriod = 2,
     histFilter = "all",
-    sureOnly = true,         -- auto-invite only clear asks ("LF", "need", "WTB", whispers); others wait for your click
+    sureOnly = false,        -- auto-invite only clear asks ("LF", "need", "WTB", whispers); others wait for your click
     autoJoin = true,         -- auto-invite found them already in a group and you are solo: ask to join theirs
     wrongCityKick = true,
     travelRecipes = {},      -- [recipe id] = true: you go to them, no wrong city kick    -- when you are in a city: kick a new member who is somewhere else
@@ -150,6 +150,8 @@ local function InitDB()
     end
     -- 0.4.10: the wrong city whisper says where you are.
     if OKSServicesDB.wrongCityMsg == "Sorry, wrong city." then OKSServicesDB.wrongCityMsg = nil end
+    -- 0.4.15: "only clear asks" starts off (0.4.14 had it on).
+    if not OKSServicesDB.sureOnlyReset then OKSServicesDB.sureOnly = false; OKSServicesDB.sureOnlyReset = true end
     Fill(OKSServicesDB, DEFAULTS)
 end
 

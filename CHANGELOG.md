@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.15
+
+- "Only auto-invite clear asks" is off by default (switch it on in Options, Invites).
+
 ## 0.4.14
 
 - Options, Invites: "Only auto-invite clear asks" (on by default). Lines with LF, need, WTB, looking for, can someone..., whispers and recipe links are invited at once. Vaguer ones ("anyone water?", "water pls") are listed as Not sure and wait for your Invite click.
