@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- Whisper menu for customers (Menu.lua, on by default, switch in Options, Messages):
+  - `!enchants` lists your slots, `!enchants boots` lists that slot's enchants with numbers.
+  - `!mats boots 2` (or `!mats boots agility`) gives the materials and an auction house estimate from Auctionator, TSM or Naowh prices.
+  - `!enchant boots 2` orders it: it goes on your list like any request (auto-invite as usual) and they get a "Got it" whisper you can edit.
+- Open your Enchanting window once after updating so the materials are saved.
+
 ## 0.4.29
 
 - Lines asking for several enchants at once are caught: "WTB Healing on neck and wrist and insight on weapon" matches the neck, bracer and weapon ones. Naming another slot only rules an enchant out when its own slot is not named too.

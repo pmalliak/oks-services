@@ -1,0 +1,204 @@
+-- Menu.lua: whisper commands for customers.
+--   !enchants            your enchants by slot
+--   !enchants boots      the boots enchants, numbered
+--   !mats boots 2        materials of one, with an auction house estimate
+--   !enchant boots 2     orders it: goes on your list like any request
+-- Answers go back as whispers, short enough to read in one look.
+
+local ADDON, ns = ...
+local Menu = {}
+ns.Menu = Menu
+
+local function Send(to, text)
+    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    if send then pcall(send, text, "WHISPER", nil, to) end
+end
+
+-- Long answers are cut at ", " into whispers of at most 250 characters (4 at most).
+local function Reply(to, text)
+    local sent = 0
+    while #text > 0 and sent < 4 do
+        local part = text
+        if #part > 250 then
+            local cut = 250
+            for i = 250, 120, -1 do
+                if text:sub(i, i + 1) == ", " then cut = i break end
+            end
+            part, text = text:sub(1, cut), text:sub(cut + 2)
+        else
+            text = ""
+        end
+        Send(to, part)
+        sent = sent + 1
+    end
+end
+
+-- Nobody gets more than one answer a second or 30 in ten minutes.
+local seen = {}
+local function Allowed(key)
+    local now = GetTime and GetTime() or time()
+    local s = seen[key]
+    if not s or now - s.first > 600 then s = { first = now, n = 0, last = -10 }; seen[key] = s end
+    if now - s.last < 1 or s.n >= 30 then return false end
+    s.last, s.n = now, s.n + 1
+    return true
+end
+
+-- Your listed enchants, grouped by slot in the profession window's order.
+-- Returns slots = { { token, name, list = { entry... } } }.
+local function Slots()
+    local slots, by = {}, {}
+    for _, e in ipairs(ns.Services().recipes or {}) do
+        local rule = e.group == "enchanting" and e.rules and e.rules[1]
+        local token = rule and rule.slot
+        local name = e.label:match("^(.-) %- ")
+        if token and name then
+            if not by[token] then
+                by[token] = { token = token, name = name, list = {} }
+                slots[#slots + 1] = by[token]
+            end
+            table.insert(by[token].list, e)
+        end
+    end
+    return slots, by
+end
+
+local function Short(e) return (e.label:gsub("^.- %- ", "")) end
+
+-- The slot a customer named ("boots", "wrist", "2h"), from their words.
+local function SlotIn(line, by)
+    -- "2h weapon" names both: the two-hander wins.
+    if line.set["2H"] and by["2H"] then return by["2H"] end
+    for _, c in ipairs(line.canon) do
+        if by[c] then return by[c] end
+    end
+end
+
+-- The enchant they mean: "boots 2", or words like "boots agility".
+local function Pick(args, by)
+    local line = ns.Match.Read(args)
+    local slot = SlotIn(line, by)
+    local n = tonumber(args:match("(%d+)%s*$"))
+    if slot and n and slot.list[n] then return slot.list[n], slot, n end
+    local found = ns.Match.Find(line, ns.Services())
+    for _, f in ipairs(found) do
+        if f.group == "enchanting" then
+            for _, s in pairs(by) do
+                for i, e in ipairs(s.list) do
+                    if "recipe:" .. e.id == f.id then return e, s, i end
+                end
+            end
+        end
+    end
+    return nil, slot
+end
+
+-- Auction price of one item in copper, from whichever price addon you run.
+local function Price(item)
+    local function Pos(v) return type(v) == "number" and v > 0 and v or nil end
+    local api = Auctionator and Auctionator.API and Auctionator.API.v1
+    if api and api.GetAuctionPriceByItemID then
+        local ok, v = pcall(api.GetAuctionPriceByItemID, "OKS Services", item)
+        if ok and Pos(v) then return v end
+    end
+    if TSM_API and TSM_API.GetCustomPriceValue then
+        for _, source in ipairs({ "dbminbuyout", "dbmarket" }) do
+            local ok, v = pcall(TSM_API.GetCustomPriceValue, source, "i:" .. item)
+            if ok and Pos(v) then return v end
+        end
+    end
+    local nf = _G.NaowhForever
+    if type(nf) == "table" and type(nf.AuctionPrice) == "function" then
+        local ok, v = pcall(nf.AuctionPrice, item)
+        if ok and Pos(v) then return v end
+    end
+end
+
+local function Gold(copper)
+    local g, s = math.floor(copper / 10000), math.floor(copper % 10000 / 100)
+    if g >= 10 then return ("%dg"):format(math.floor(copper / 10000 + 0.5)) end
+    if g > 0 then return ("%dg %ds"):format(g, s) end
+    return ("%ds"):format(math.max(1, s))
+end
+
+local function ItemName(id)
+    local get = (C_Item and C_Item.GetItemNameByID) or GetItemInfo
+    local ok, name = pcall(get, id)
+    if ok and type(name) == "string" and name ~= "" then return name end
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+end
+
+-- "2x Large Brilliant Shard, 4x Illusion Dust" and the total at auction prices
+-- (nil when no price addon knows every material).
+function Menu.Mats(e)
+    local r = (ns.CharDB().recipes.enchanting or {})[e.id]
+    local mats = r and r.mats
+    if not mats or #mats == 0 then mats = ns.Known.Mats and ns.Known.Mats(e.id) end
+    if not mats or #mats == 0 then return nil end
+    local parts, total, complete = {}, 0, true
+    for _, m in ipairs(mats) do
+        parts[#parts + 1] = ("%dx %s"):format(m[2], ItemName(m[1]) or ("item " .. m[1]))
+        local p = Price(m[1])
+        if p then total = total + p * m[2] else complete = false end
+    end
+    return table.concat(parts, ", "), (complete and total > 0) and total or nil
+end
+
+local HELP = "Whisper !enchants for my list, !enchants boots for one slot."
+
+-- A whisper that starts with "!": true when it was one of ours.
+function Menu.Handle(text, sender, guid)
+    local db = ns.DB()
+    if not db.menuOn then return false end
+    local cmd, args = text:match("^!(%a+)%s*(.-)%s*$")
+    if not cmd then return false end
+    cmd, args = cmd:lower(), args:lower()
+    local list = cmd == "enchants" or cmd == "enchant" or cmd == "ench" or cmd == "enchanting" or cmd == "list"
+    local mats = cmd == "mats" or cmd == "mat" or cmd == "price" or cmd == "cost"
+    local order = (cmd == "enchant" or cmd == "order" or cmd == "request") and args ~= ""
+    if not (list or mats or order) then return false end
+    if not Allowed(sender:lower()) then return true end
+
+    local slots, by = Slots()
+    if #slots == 0 then Reply(sender, "No enchants listed right now, sorry.") return true end
+
+    -- !enchants: the slots.
+    if args == "" and not mats then
+        local parts = {}
+        for _, s in ipairs(slots) do parts[#parts + 1] = ("%s (%d)"):format(s.name, #s.list) end
+        Reply(sender, "My enchants: " .. table.concat(parts, ", "))
+        Reply(sender, "Pick a slot, e.g. !enchants " .. slots[1].name:lower():gsub("%s.*", ""))
+        return true
+    end
+    if args == "" then Reply(sender, "Which one? e.g. !mats boots 1. " .. HELP) return true end
+
+    local e, slot, n = Pick(args, by)
+
+    -- !enchants boots: the list of one slot (also "!enchant boots" with no pick).
+    if not e and slot and not mats then
+        local parts = {}
+        for i, x in ipairs(slot.list) do parts[#parts + 1] = ("%d %s"):format(i, Short(x)) end
+        local word = slot.name:lower():gsub("%s.*", "")
+        Reply(sender, slot.name .. ": " .. table.concat(parts, ", "))
+        Reply(sender, ("Mats and cost: !mats %s 1   To order: !enchant %s 1"):format(word, word))
+        return true
+    end
+    if not e then Reply(sender, "I did not find that one. " .. HELP) return true end
+
+    local word = slot.name:lower():gsub("%s.*", "")
+    if mats or (cmd ~= "enchant" and not order) then
+        local line, total = Menu.Mats(e)
+        if not line then
+            Reply(sender, e.label .. ": I do not have the materials list at hand, ask me.")
+        else
+            Reply(sender, ("%s: %s%s"):format(e.label, line, total and ("  (about " .. Gold(total) .. " at the auction house)") or ""))
+        end
+        Reply(sender, ("To order: !enchant %s %d"):format(word, n))
+        return true
+    end
+
+    -- !enchant boots 2: on the list, like any request (auto-invite as usual).
+    ns.Order(sender, guid, text, e)
+    Reply(sender, ("Got it: %s. %s"):format(e.label, db.menuOrderMsg or ""))
+    return true
+end

@@ -62,6 +62,8 @@ local DEFAULTS = {
     },
     greet = "Hi!",
     greetOnJoin = false,     -- greet by itself when someone you invited joins
+    menuOn = true,           -- answer "!enchants", "!mats", "!enchant" whispers (Menu.lua)
+    menuOrderMsg = "Bring the materials, or tell me if you want me to use mine.",
     advertTrade = true,      -- adverts (Yell button) go to the Trade channel; false = /yell
     greetParty = false,      -- Hi button: party chat instead of a whisper once they are in your group
     yellEnch = "Enchanter here! All free, tips welcome. Whisper me what you need.",
@@ -819,6 +821,16 @@ function ns.FollowUp(req, more, text)
     ns.Changed()
 end
 
+-- An order from the whisper menu ("!enchant boots 2"): the request is this
+-- recipe, whatever the words were.
+local forced
+function ns.Order(sender, guid, text, entry)
+    forced = { { id = "recipe:" .. entry.id, label = entry.label, group = entry.group, spell = entry.spell or entry.id, item = entry.item } }
+    local ok, err = pcall(ns.OnChat, "CHAT_MSG_WHISPER", text, sender, nil, nil, nil, nil, nil, nil, nil, nil, nil, guid)
+    forced = nil
+    if not ok then ns.Debug("order error: %s", tostring(err)) end
+end
+
 function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, _, _, guid)
     local db = ns.DB()
     if not (db and db.enabled) then return end
@@ -829,9 +841,15 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
     if not source then return end
     if db.skipInstances and IsInInstance() then return end
     local channel = source == "CHANNEL" and ChannelName(channelString, baseName) or nil
-    if not ns.SourceOn(source, channel) then return end
     local name = ShortName(sender)
     if name == UnitName("player") then return end
+    -- "!enchants", "!mats boots 1"...: answered by Menu.lua, never read as a request.
+    if source == "WHISPER" and not forced and text:sub(1, 1) == "!" and ns.Menu then
+        local ok, handled = pcall(ns.Menu.Handle, text, sender, guid)
+        if not ok then ns.Debug("menu error: %s", tostring(handled)) end
+        if not ok or handled then return end
+    end
+    if not forced and not ns.SourceOn(source, channel) then return end
 
     local services = ns.Services()
     local key = name:lower()
@@ -847,15 +865,15 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
             if f.group == "enchAny" or f.group == "enchanting" then context = context .. "enchant " end
             if f.group == "tailorAny" or f.group == "tailoring" then context = context .. "tailor " end
         end
-        local more = ns.Match.Find(ns.Match.Read(context .. text), services)
+        local more = forced or ns.Match.Find(ns.Match.Read(context .. text), services)
         ns.FollowUp(req, more, text)
         return
     end
 
     local line = ns.Match.Read(text)
-    if ns.Match.Ignored(line) then return end
+    if not forced and ns.Match.Ignored(line) then return end
     if db.requireAsk and source ~= "WHISPER" and not ns.Match.Asking(line) then return end
-    local found = ns.Match.Find(line, services)
+    local found = forced or ns.Match.Find(line, services)
     local hereOnly = false
     if db.skipHereCity ~= false then
         -- Nobody needs a portal to the city you are both standing in.

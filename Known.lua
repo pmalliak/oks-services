@@ -150,6 +150,22 @@ local function OutputItem(id)
     end
 end
 
+-- The required materials of a recipe: { { itemID, count }, ... }.
+function K.Mats(id)
+    if not (C_TradeSkillUI and C_TradeSkillUI.GetRecipeSchematic) then return nil end
+    local ok, s = pcall(C_TradeSkillUI.GetRecipeSchematic, id, false)
+    if not ok or type(s) ~= "table" or type(s.reagentSlotSchematics) ~= "table" then return nil end
+    local basic = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic or 1
+    local out = {}
+    for _, slot in ipairs(s.reagentSlotSchematics) do
+        local first = type(slot.reagents) == "table" and slot.reagents[1]
+        if slot.reagentType == basic and slot.required ~= false and first and first.itemID then
+            out[#out + 1] = { first.itemID, slot.quantityRequired or 1 }
+        end
+    end
+    return #out > 0 and out or nil
+end
+
 -- Reads the recipes the open profession window shows as learned.
 function K.ScanRecipes()
     if not (C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs) or not OwnWindow() then return end
@@ -177,7 +193,7 @@ function K.ScanRecipes()
             local trivial = Enum and Enum.TradeskillRelativeDifficulty and Enum.TradeskillRelativeDifficulty.Trivial or 3
             local cat = Cat(info.categoryID)
             list[id] = { name = info.name, item = OutputItem(id), trivial = info.relativeDifficulty == trivial or nil,
-                cat = cat and cat.name, catOrder = cat and cat.order, order = index }
+                cat = cat and cat.name, catOrder = cat and cat.order, order = index, mats = K.Mats(id) }
             n = n + 1
         end
     end
