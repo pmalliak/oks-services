@@ -497,6 +497,29 @@ local function TooStrong(line, r)
 end
 M.TooStrong = TooStrong
 
+-- /svc why <line>: for each of your enchant recipes that shares a word with
+-- the line, say whether its words match and whether it was skipped as too strong.
+function M.Why(line, services)
+    local out = {}
+    for _, r in ipairs(services.recipes or {}) do
+        if r.group == "enchanting" then
+            local words = r.rules and AnyRule(line, r.rules)
+            local near = words
+            if not near and r.rules then
+                for _, rule in ipairs(r.rules) do
+                    for _, t in ipairs(rule) do if line.set[t] then near = true end end
+                end
+            end
+            if near then
+                local strong = words and TooStrong(line, r)
+                out[#out + 1] = { label = r.label, words = words and true or false, strong = strong,
+                    amount = r.amount, rules = r.rules }
+            end
+        end
+    end
+    return out
+end
+
 function M.Find(line, services)
     local found = {}
     local function Add(id, label, group, spell, item)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.23
+
+- /svc why <chat line>: says what the line matches and, for each of your enchant recipes with a word in common, whether its words match, how much it gives, and whether it was skipped as asking for more.
+
 ## 0.4.22
 
 - "I travel" switch on the Enchanting and Tailoring headers (Services tab, off by default): covers every recipe of that profession and "LF enchanter/tailor". Recipe rows show it as on while the profession switch is on.

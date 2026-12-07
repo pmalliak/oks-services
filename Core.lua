@@ -1014,6 +1014,21 @@ SlashCmdList.OKSSERVICES = function(msg)
         ns.Yell("port")
     elseif msg == "where" then
         ns.WhereReport()
+    elseif msg:match("^why ") then
+        local line = ns.Match.Read(msg:sub(5))
+        local found = ns.Match.Find(line, ns.Services())
+        local labels = {}
+        for _, f in ipairs(found) do labels[#labels + 1] = f.label end
+        ns.Print("Matches: %s%s", #labels > 0 and table.concat(labels, ", ") or "none",
+            ns.Match.Ignored(line) and " (ignored as a seller/advert line)" or "")
+        local why = ns.Match.Why(line, ns.Services())
+        if #why == 0 then ns.Print("None of your listed enchant recipes share a word with it.") end
+        for _, w in ipairs(why) do
+            local parts = {}
+            for _, rule in ipairs(w.rules or {}) do parts[#parts + 1] = table.concat(rule, " ") end
+            ns.Print("%s (gives %s, words: %s): %s", w.label, tostring(w.amount or "?"), table.concat(parts, " / "),
+                not w.words and "words do not all match" or (w.strong and "skipped, they ask for more than it gives" or "matches"))
+        end
     elseif msg == "history" or msg == "stats" then
         if ns.ShowTab then ns.ShowPanel(); ns.ShowTab(4) end
     elseif msg == "services" then
