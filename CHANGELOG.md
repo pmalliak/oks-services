@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.26
+
+- "Hide grey (trivial) recipes" only tidies the Services list now: grey recipes are still matched in chat (a grey neck enchant is still worth selling).
+
 ## 0.4.25
 
 - Wrong city kick uses their party slot (party2, party3...) instead of the name. If the game still blocks the kick ("Interface action failed because of an AddOn"), the card says "Wrong city, kick" and chat tells you to click Kick; they already got your whisper.

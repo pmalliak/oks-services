@@ -574,7 +574,7 @@ local function SvcEntries()
                         get = function() return s[key][field] end, set = function(v) s[key][field] = v end }
                 end
                 Filter("bestOnly", "Best rank only", "Of \"Minor\", \"Lesser\", \"Greater\" ... of the same enchant, list only your highest.")
-                Filter("hideGrey", "Hide grey (trivial) recipes", "Recipes that no longer give skill. Reopen the profession window after an update so they are marked.")
+                Filter("hideGrey", "Hide grey (trivial) recipes from this list", "Recipes that no longer give skill. Hidden here only: people asking for them are still caught in chat.")
                 if key == "enchanting" then Filter("showOther", "Show rods, oils and wands") end
                 -- One line per category (slot), like the profession window: its box turns
                 -- all its recipes on or off, + / - shows or hides them.

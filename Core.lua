@@ -204,14 +204,15 @@ end
 
 -- The recipes a profession offers after its filters: best rank of each enchant
 -- only, no grey (trivial) recipes, no rods/oils/wands unless asked for.
-function ns.VisibleRecipes(group)
+function ns.VisibleRecipes(group, matching)
     local s = ns.DB().services[group]
     local recipes = ns.CharDB().recipes[group] or {}
     local best = {}
     local ids = {}
     for id, r in pairs(recipes) do
         local other = group == "enchanting" and not r.name:find("^Enchant ")
-        local keep = not (other and not s.showOther) and not (s.hideGrey and r.trivial)
+        -- Grey recipes are hidden from the list only: they still match chat.
+        local keep = not (other and not s.showOther) and not (s.hideGrey and r.trivial and not matching)
         if keep and s.bestOnly then
             local fam, rank = ns.Match.Family(group, r.name)
             if fam then
@@ -283,7 +284,7 @@ function ns.Services()
     out.tailorAny = s.tailorAny.on
     for _, group in ipairs({ "enchanting", "tailoring" }) do
         if s[group].on then
-            for _, id in ipairs(ns.VisibleRecipes(group)) do
+            for _, id in ipairs(ns.VisibleRecipes(group, true)) do
                 local r = c.recipes[group][id]
                 if ns.RecipeOn(group, id, r.name) then
                     local entry = { id = id, group = group, label = RecipeLabel(group, r.name), spell = id, item = r.item }
@@ -1064,7 +1065,7 @@ SlashCmdList.OKSSERVICES = function(msg)
                 if want == "" or r.name:lower():find(want, 1, true) then
                     n = n + 1
                     local why = shown[id] and "listed"
-                        or (r.trivial and s.hideGrey and "hidden: grey (Hide grey is on)")
+                        or (r.trivial and s.hideGrey and "hidden from the list: grey (still matched in chat)")
                         or (prof == "enchanting" and not r.name:find("^Enchant ") and "hidden: counted as rod/oil/wand")
                         or (s.bestOnly and "hidden: Best rank only") or "hidden"
                     ns.Print("%s [%s] %s%s", r.name, ns.RecipeCategory(prof, r), why, ns.DB().recipeOff[id] and ", switched off" or "")
