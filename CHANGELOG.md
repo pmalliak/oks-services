@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.20
+
+- "I travel" switch on Portals, Water and Food too (Services tab, off by default): people asking for those who join from another city are not kicked by the wrong city check, and the Go (Liminal Passage) button shows for them.
+
 ## 0.4.19
 
 - Cards show the town of a player once they join your group, colored: green when they are in your town, orange when they are somewhere else, grey after they leave (last place seen). It updates every few seconds while they are in the group, so you see them arrive.

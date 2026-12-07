@@ -505,6 +505,11 @@ local function SvcEntries()
         local e = { kind = "toggle", label = label, tip = tip,
             get = function() return s[key].on end, set = function(v) s[key].on = v end,
             invite = function() return s[key].invite end, setInvite = function(v) s[key].invite = v end }
+        if key == "portal" or key == "water" or key == "food" then
+            db.travelGroups = db.travelGroups or {}
+            e.travel = function() return db.travelGroups[key] end
+            e.setTravel = function(v) db.travelGroups[key] = v or nil end
+        end
         if TOKEN[key] then
             -- Extra words on top of the built-in ones.
             db.serviceKeys = db.serviceKeys or {}
@@ -635,7 +640,7 @@ local function BuildSvcRow(page, i)
         end
     end)
     row.travel:SetPoint("RIGHT", row, "RIGHT", -160, 0)
-    Tooltip(row.travel, "I travel", "On: someone who asks for this and joins from another city is not kicked by the wrong city check. For recipes worth going to them.")
+    Tooltip(row.travel, "I travel", "On: someone who asks for this and joins from another city is not kicked by the wrong city check. For services or recipes you go to them for.")
     Tooltip(row.invite, "Auto-invite", "On: people asking for this are invited right away. Off: they are only listed and you click Invite.\n\nNeeds \"Invite automatically\" on in Options (or the Auto-invite button on the Requests tab).")
     row.keys = Button(row, "Words", 60, function()
         local e = row.entry
@@ -714,7 +719,11 @@ local function RenderServices()
             row.fold:SetShown(isHeader and e.fold ~= nil and e.get() and true or false)
             row.invite:SetShown(e.setInvite ~= nil)
             row.travel:SetShown(e.setTravel ~= nil)
-            if e.setTravel then row.travel:SetChecked(e.travel() and true or false) end
+            if e.setTravel then
+                row.travel:SetChecked(e.travel() and true or false)
+                row.travel:ClearAllPoints()
+                row.travel:SetPoint("RIGHT", row, "RIGHT", e.setInvite and -280 or -160, 0)
+            end
             row.keys:SetShown(e.setKeys ~= nil)
             row.del:SetShown(e.custom ~= nil)
             if isHeader then

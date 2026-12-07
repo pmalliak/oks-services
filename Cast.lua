@@ -90,18 +90,12 @@ function ns.LiminalCount()
 end
 
 -- Whether to offer the scroll for this request: they are in your group, the
--- wrong city kick does not apply to them (off, or a recipe you travel for),
+-- wrong city kick does not apply to them (off, or a recipe/service you travel for),
 -- they are not where you are, and you have a scroll.
 function ns.LiminalFor(req)
     if not req or not ns.InGroup(req.name) then return nil end
     local db = ns.DB()
-    local travel = not db.wrongCityKick
-    if not travel then
-        for _, f in ipairs(req.found or {}) do
-            local id = type(f.id) == "string" and tonumber(f.id:match("^recipe:(%d+)$"))
-            if id and db.travelRecipes and db.travelRecipes[id] then travel = true end
-        end
-    end
+    local travel = not db.wrongCityKick or ns.Travels(req)
     if not travel then return nil end
     local unit = ns.UnitOf and ns.UnitOf(req)
     if not unit then return nil end

@@ -76,6 +76,7 @@ local DEFAULTS = {
     sureOnly = false,        -- auto-invite only clear asks ("LF", "need", "WTB", whispers); others wait for your click
     autoJoin = true,         -- auto-invite found them already in a group and you are solo: ask to join theirs
     wrongCityKick = true,
+    travelGroups = {},       -- ["portal"|"water"|"food"] = true: same, for a whole service
     travelRecipes = {},      -- [recipe id] = true: you go to them, no wrong city kick    -- when you are in a city: kick a new member who is somewhere else
     wrongCityMsg = "Sorry, I am in {city}.",
     clickInvite = false,     -- set when the game blocks invites from chat: invite with the panel button only
@@ -622,6 +623,18 @@ function ns.WhereReport()
     if not any then ns.Print("Nobody in your group.") end
 end
 
+-- "I travel": a recipe (Services tab, recipe row) or a whole service (Portals,
+-- Water, Food) you go to them for. No wrong city kick for those requests.
+function ns.Travels(req)
+    local db = ns.DB()
+    for _, f in ipairs(req and req.found or {}) do
+        local id = type(f.id) == "string" and tonumber(f.id:match("^recipe:(%d+)$"))
+        if id and db.travelRecipes and db.travelRecipes[id] then return true end
+        if f.group and db.travelGroups and db.travelGroups[f.group] then return true end
+    end
+    return false
+end
+
 function ns.CheckCity(req, tries)
     local db = ns.DB()
     -- One look only, in the first seconds after they join. Once they are in
@@ -630,10 +643,7 @@ function ns.CheckCity(req, tries)
     if req.joined and time() - req.joined > 10 then req.cityChecked = true return end
     if not ns.CityHere() or not ns.InGroup(req.name) then req.cityChecked = true return end
     -- Recipes you travel for (Services tab, "I travel"): never kicked for being elsewhere.
-    for _, f in ipairs(req.found or {}) do
-        local id = type(f.id) == "string" and tonumber(f.id:match("^recipe:(%d+)$"))
-        if id and db.travelRecipes and db.travelRecipes[id] then req.cityChecked = true return end
-    end
+    if ns.Travels(req) then req.cityChecked = true return end
     local same, how, where = ns.SameZone(req)
     ns.LookTown(req)
     if same == nil then
