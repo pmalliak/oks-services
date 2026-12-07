@@ -391,7 +391,7 @@ local function Build()
     end, "Auto-inv: people are invited as soon as they ask (for services with Auto-invite on). Manual: they are only listed and you click Invite. Click to switch.", "Invites")
     frame.inv:SetPoint("RIGHT", frame.mode, "LEFT", -6, 0)
     local yell = S.IconButton(header, "Yell", function(self) ns.YellMenu(self) end,
-        "Yells your enchanting or portals and water advert (text in Options, Messages).", "Yell")
+        "Posts your enchanting or portals and water advert in Trade or as a yell (text in Options, Messages).", "Advert")
     yell:SetPoint("RIGHT", frame.inv, "LEFT", -6, 0)
     frame.title:SetPoint("RIGHT", yell, "LEFT", -4, 0)
 

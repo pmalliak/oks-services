@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.28
+
+- Adverts in Trade: the Yell menu now has Trade and Yell sections (Enchanting / Portals and water in each). Macros: /svc trade ench|port, /svc yell ench|port, and /svc ad ench|port uses your choice in Options, Messages (Trade by default).
+
 ## 0.4.27
 
 - Services tab tidied: fixed columns with titles at the top (Auto-invite, I travel, Words), so each switch is always in the same place; profession and slot lines get a faint band.

@@ -62,6 +62,7 @@ local DEFAULTS = {
     },
     greet = "Hi!",
     greetOnJoin = false,     -- greet by itself when someone you invited joins
+    advertTrade = true,      -- adverts (Yell button) go to the Trade channel; false = /yell
     greetParty = false,      -- Hi button: party chat instead of a whisper once they are in your group
     yellEnch = "Enchanter here! All free, tips welcome. Whisper me what you need.",
     yellPort = "Mage portals to all cities and free water! Tips welcome. Whisper me \"port\" and the city, or \"water\".",
@@ -487,21 +488,44 @@ end
 -- Yell ----------------------------------------------------------------------
 -- Your advert for enchanting or portals, in /yell. The game only lets a yell
 -- go out from a click or key press, so this runs from a button or /svc yell.
-function ns.Yell(kind)
+-- The Trade channel's number, or nil when you are not in it (outside cities).
+local function TradeChannel()
+    if not GetChannelName then return nil end
+    for i = 1, 20 do
+        local id, name = GetChannelName(i)
+        if type(name) == "string" and not (issecretvalue and issecretvalue(name)) and name:lower():find("^trade") then return id end
+    end
+end
+
+-- Your advert in Trade or as a yell. where: "trade", "yell" or nil (your setting).
+-- Both need a click behind them (button, menu or macro).
+function ns.Yell(kind, where)
     local db = ns.DB()
     local text = kind == "port" and db.yellPort or db.yellEnch
     if not text or strtrim(text) == "" then return end
+    where = where or (db.advertTrade and "trade" or "yell")
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    if where == "trade" then
+        local id = TradeChannel()
+        if not id then return ns.Print("You are not in the Trade channel here (only in cities).") end
+        local ok = send and pcall(send, text, "CHANNEL", nil, id)
+        if not ok and ChatFrame_OpenChat then ChatFrame_OpenChat("/" .. id .. " " .. text) end
+        return
+    end
     local ok = send and pcall(send, text, "YELL")
     if not ok and ChatFrame_OpenChat then ChatFrame_OpenChat("/y " .. text) end
 end
 
 function ns.YellMenu(owner)
     if not (MenuUtil and MenuUtil.CreateContextMenu and owner) then return ns.Yell("ench") end
+    local db = ns.DB()
     MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle("Trade")
+        root:CreateButton("Enchanting", function() ns.Yell("ench", "trade") end)
+        root:CreateButton("Portals and water", function() ns.Yell("port", "trade") end)
         root:CreateTitle("Yell")
-        root:CreateButton("Enchanting", function() ns.Yell("ench") end)
-        root:CreateButton("Portals and water", function() ns.Yell("port") end)
+        root:CreateButton("Enchanting", function() ns.Yell("ench", "yell") end)
+        root:CreateButton("Portals and water", function() ns.Yell("port", "yell") end)
     end)
 end
 
@@ -1046,10 +1070,10 @@ SlashCmdList.OKSSERVICES = function(msg)
         local on = not ns.DB().trackerLocked
         if ns.SetTrackerLocked then ns.SetTrackerLocked(on) end
         ns.Print(on and "Side list locked." or "Side list unlocked.")
-    elseif msg == "yell ench" or msg == "yell enchant" or msg == "yell enchanting" then
-        ns.Yell("ench")
-    elseif msg == "yell port" or msg == "yell portal" or msg == "yell portals" then
-        ns.Yell("port")
+    elseif msg:match("^yell ") or msg:match("^trade ") or msg:match("^ad ") then
+        -- /svc ad ench|port (your setting), /svc trade ench|port, /svc yell ench|port
+        local where = msg:match("^yell ") and "yell" or (msg:match("^trade ") and "trade" or nil)
+        ns.Yell(msg:find("port") and "port" or "ench", where)
     elseif msg == "where" then
         ns.WhereReport()
     elseif msg:match("^recipes") then
