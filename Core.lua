@@ -230,8 +230,30 @@ function ns.VisibleRecipes(group)
         local fam = s.bestOnly and ns.Match.Family(group, recipes[id].name)
         if not fam or best[fam].id == id then out[#out + 1] = id end
     end
-    table.sort(out, function(a, b) return recipes[a].name < recipes[b].name end)
+    -- Profession window order: by category (slot), then as the window lists them.
+    table.sort(out, function(a, b)
+        local ra, rb = recipes[a], recipes[b]
+        local ca, cb = ns.RecipeCategory(group, ra), ns.RecipeCategory(group, rb)
+        if ca ~= cb then
+            local oa, ob = ra.catOrder or 999, rb.catOrder or 999
+            if oa ~= ob then return oa < ob end
+            return ca < cb
+        end
+        if ra.order and rb.order and ra.order ~= rb.order then return ra.order < rb.order end
+        return ra.name < rb.name
+    end)
     return out
+end
+
+-- The group a recipe is listed under: the profession window's category, or
+-- for enchants scanned before that, the slot from the name ("Boots").
+function ns.RecipeCategory(group, r)
+    if r.cat and r.cat ~= "" then return r.cat end
+    if group == "enchanting" then
+        local slot = r.name:match("^Enchant ([^%-]+) %- ")
+        if slot then return strtrim(slot) end
+    end
+    return "Other"
 end
 
 function ns.Services()

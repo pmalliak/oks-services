@@ -157,11 +157,27 @@ function K.ScanRecipes()
     if not prof then return end
     local list = {}
     local n = 0
-    for _, id in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
+    -- Categories as the profession window groups them (Boots, Bracer...), in its order.
+    local cats, catSeen = {}, 0
+    local function Cat(catID)
+        if not catID then return nil end
+        if cats[catID] then return cats[catID] end
+        local name, order
+        if C_TradeSkillUI.GetCategoryInfo then
+            local ok, ci = pcall(C_TradeSkillUI.GetCategoryInfo, catID)
+            if ok and type(ci) == "table" then name, order = ci.name, ci.uiOrder end
+        end
+        catSeen = catSeen + 1
+        cats[catID] = { name = type(name) == "string" and name or nil, order = tonumber(order) or catSeen }
+        return cats[catID]
+    end
+    for index, id in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
         local info = C_TradeSkillUI.GetRecipeInfo(id)
         if info and info.learned and info.name then
             local trivial = Enum and Enum.TradeskillRelativeDifficulty and Enum.TradeskillRelativeDifficulty.Trivial or 3
-            list[id] = { name = info.name, item = OutputItem(id), trivial = info.relativeDifficulty == trivial or nil }
+            local cat = Cat(info.categoryID)
+            list[id] = { name = info.name, item = OutputItem(id), trivial = info.relativeDifficulty == trivial or nil,
+                cat = cat and cat.name, catOrder = cat and cat.order, order = index }
             n = n + 1
         end
     end

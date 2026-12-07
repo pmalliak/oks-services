@@ -576,7 +576,25 @@ local function SvcEntries()
                 Filter("bestOnly", "Best rank only", "Of \"Minor\", \"Lesser\", \"Greater\" ... of the same enchant, list only your highest.")
                 Filter("hideGrey", "Hide grey (trivial) recipes", "Recipes that no longer give skill. Reopen the profession window after an update so they are marked.")
                 if key == "enchanting" then Filter("showOther", "Show rods, oils and wands") end
+                -- One line per category (slot), like the profession window: its box turns
+                -- all its recipes on or off, + / - shows or hides them.
+                local byCat, catList = {}, {}
                 for _, id in ipairs(ids) do
+                    local cat = ns.RecipeCategory(key, recipes[id])
+                    if not byCat[cat] then byCat[cat] = {}; catList[#catList + 1] = cat end
+                    table.insert(byCat[cat], id)
+                end
+                for _, cat in ipairs(catList) do
+                local catIds = byCat[cat]
+                local foldKey = key .. ":" .. cat
+                list[#list + 1] = { kind = "header", indent = 1, text = cat, note = ("%d"):format(#catIds), fold = foldKey, foldAlways = true,
+                    get = function()
+                        for _, id in ipairs(catIds) do if not db.recipeOff[id] then return true end end
+                        return false
+                    end,
+                    set = function(v) for _, id in ipairs(catIds) do db.recipeOff[id] = (not v) or nil end end }
+                if not db.collapsed[foldKey] then
+                for _, id in ipairs(catIds) do
                     local r = recipes[id]
                     local label = key == "enchanting" and r.name:gsub("^Enchant ", "") or r.name
                     local function Auto()
@@ -598,6 +616,8 @@ local function SvcEntries()
                             db.recipeKeys[id] = (v ~= "" and v ~= Auto()) and v or nil
                         end,
                         auto = Auto }
+                end
+                end
                 end
             end
         end
@@ -720,7 +740,7 @@ local function RenderServices()
             row.note:SetShown(isHeader)
             row.add:SetShown(isAdd)
             row.check:SetShown((not isHeader and not isAdd) or headerCheck)
-            row.fold:SetShown(isHeader and e.fold ~= nil and e.get() and true or false)
+            row.fold:SetShown(isHeader and e.fold ~= nil and (e.foldAlways or e.get()) and true or false)
             row.invite:SetShown(e.setInvite ~= nil)
             row.travel:SetShown(e.setTravel ~= nil)
             if e.setTravel then
@@ -734,9 +754,10 @@ local function RenderServices()
                 row.header:SetText(e.text)
                 row.note:SetText(e.note or "")
                 row.header:ClearAllPoints()
+                row.header:SetFontObject(e.indent and "GameFontNormalSmall" or "GameFontNormal")
                 if headerCheck then
                     row.check:ClearAllPoints()
-                    row.check:SetPoint("LEFT", 0, 0)
+                    row.check:SetPoint("LEFT", (e.indent or 0) * 20, 0)
                     row.check:SetChecked(e.get() and true or false)
                     row.check.label:SetText("")
                     row.header:SetPoint("LEFT", row.check, "RIGHT", 2, 1)

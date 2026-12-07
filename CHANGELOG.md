@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.24
+
+- Services tab: recipes are grouped like the profession window (Boots, Bracer, Chest...), in its order. Each group has a box that turns all its recipes on or off, and + / - to show or hide them. Open the profession window once to load its order; until then enchants are grouped by slot.
+
 ## 0.4.23
 
 - /svc why <chat line>: says what the line matches and, for each of your enchant recipes with a word in common, whether its words match, how much it gives, and whether it was skipped as asking for more.
