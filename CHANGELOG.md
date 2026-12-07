@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.21
+
+- Mages are never listed or invited for portals, water or food (they make their own). Their other asks, like enchants, still count.
+- More seller adverts skipped: "get your portals and water here", "portals here!", "tip what you want", "free water".
+
 ## 0.4.20
 
 - "I travel" switch on Portals, Water and Food too (Services tab, off by default): people asking for those who join from another city are not kicked by the wrong city check, and the Go (Liminal Passage) button shows for them.

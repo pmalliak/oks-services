@@ -813,6 +813,13 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
             end
         end
     end
+    -- Mages make their own portals and water: never list or invite them for those.
+    if type(guid) == "string" and not issecretvalue(guid) and ClassOf(guid) == "MAGE" then
+        for i = #found, 1, -1 do
+            local g = found[i].group
+            if g == "portal" or g == "water" or g == "food" then table.remove(found, i); hereOnly = true end
+        end
+    end
     if #found == 0 then
         if not hereOnly and ns.History then pcall(ns.History.Missed, name, text, line) end
         return

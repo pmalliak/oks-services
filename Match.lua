@@ -353,6 +353,13 @@ local function OfferAd(line)
         -- "any priests want ...", "cheaper than ah": selling
         if w[i] == "any" and (w[i + 2] == "want" or w[i + 2] == "wants") then return true end
         if w[i] == "cheaper" and w[i + 1] == "than" then return true end
+        -- "get your portals and water here", "ur ports": a service that is yours to get
+        if (w[i] == "your" or w[i] == "ur") and (SERVICE_TOKEN[c[i + 1] or ""] or SERVICE_TOKEN[c[i + 2] or ""]) then return true end
+        -- "portals here!", "water here"
+        if SERVICE_TOKEN[c[i]] and w[i + 1] == "here" then return true end
+        -- "tip what you want", "free portals"
+        if (w[i] == "tip" or w[i] == "tips") and w[i + 1] == "what" then return true end
+        if w[i] == "free" and SERVICE_TOKEN[c[i + 1] or ""] then return true end
         -- "anyone want / anybody need / who needs" followed by a service or "their/your"
         if (w[i] == "anyone" or w[i] == "anybody" or w[i] == "who" or w[i] == "whos") and WANT[w[i + 1] or ""] then
             for k = i + 2, math.min(#w, i + 6) do
