@@ -417,6 +417,7 @@ local function RenderRequests()
             row.link:SetEnabled(HasLink(req) or WantsTrade(req))
             row.link:SetText(LinkLabel(req))
             if ns.UpdateCast then ns.UpdateCast(row.link, req) end
+            if ns.UpdateGo then ns.UpdateGo(row, req, function(b) b:SetPoint("RIGHT", row.greet, "LEFT", -2, 0) end) end
         end
     end
     page.empty:SetShown(#list == 0)

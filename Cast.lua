@@ -61,13 +61,8 @@ local function Make(link)
         local enter = self.look:GetScript("OnEnter")
         if enter then enter(self.look) end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        if self.mode == "liminal" then
-            GameTooltip:SetText("Liminal Passage to " .. (self.target or "?"), 1, 1, 1)
-            GameTooltip:AddLine(("Reads a Scroll of Liminal Passage on them: you teleport to them. You both need to be resting (inn or city), out of combat. Scrolls left: %d."):format(ns.LiminalCount()), nil, nil, nil, true)
-        else
-            GameTooltip:SetText("Portal: " .. (self.city or "?"), 1, 1, 1)
-            GameTooltip:AddLine("Casts the portal they asked for.", nil, nil, nil, true)
-        end
+        GameTooltip:SetText("Portal: " .. (self.city or "?"), 1, 1, 1)
+        GameTooltip:AddLine("Casts the portal they asked for.", nil, nil, nil, true)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function(self)
@@ -116,36 +111,22 @@ function ns.LiminalFor(req)
     return unit, n
 end
 
--- Called when a row shows a request: puts a secure button over `link`:
--- Portal (casts the portal they asked for) or Go (reads Liminal Passage on
--- them), or takes it away.
+-- Called when a row shows a request: puts the Portal button over `link`
+-- for a portal request you can cast, or takes it away.
 function ns.UpdateCast(link, req)
     if not link or InCombat() then return end
     local id, city = ns.PortalFor(req)
-    local unit, scrolls
-    if not id then unit, scrolls = ns.LiminalFor(req) end
     local b = rawget(link, "oksCast")
-    if not id and not unit then
+    if not id then
         if b then b:Hide(); b:ClearAllPoints() end
         link:SetAlpha(1)
         return
     end
     b = b or Make(link)
-    if id then
-        b.city, b.mode = city, "portal"
-        b:SetAttribute("type", "spell")
-        b:SetAttribute("spell", SpellName(id) or id)
-        b:SetAttribute("item", nil)
-        b:SetAttribute("unit", nil)
-        b.look:SetText(city == "Thunder Bluff" and "TB" or "Portal")
-    else
-        b.city, b.mode, b.target = nil, "liminal", req.name
-        b:SetAttribute("type", "item")
-        b:SetAttribute("item", "item:" .. LIMINAL)
-        b:SetAttribute("spell", nil)
-        b:SetAttribute("unit", unit)
-        b.look:SetText(("Go %d"):format(scrolls))
-    end
+    b.city, b.mode = city, "portal"
+    b:SetAttribute("type", "spell")
+    b:SetAttribute("spell", SpellName(id) or id)
+    b.look:SetText(city == "Thunder Bluff" and "TB" or "Portal")
     b:ClearAllPoints()
     b:SetAllPoints(link)
     b:SetFrameStrata(link:GetFrameStrata() or "HIGH")
@@ -159,6 +140,59 @@ function ns.UpdateCast(link, req)
     end
 end
 
+-- The Go button: its own small button on the row (Link stays Link). Reads a
+-- Scroll of Liminal Passage on a group member you travel to. `place(b)`
+-- anchors it on the row.
+local gos = {}
+local function MakeGo(row)
+    local b = CreateFrame("Button", nil, UIParent, "SecureActionButtonTemplate")
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    b:Hide()
+    b:SetSize(40, 20)
+    b.look = ns.Style.Button(b, "Go", 40, 20)
+    b.look:EnableMouse(false)
+    b.look:SetAllPoints(b)
+    b.look.text:SetTextColor(0.75, 0.6, 1)
+    b:SetScript("OnEnter", function(self)
+        local enter = self.look:GetScript("OnEnter")
+        if enter then enter(self.look) end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Liminal Passage to " .. (self.target or "?"), 1, 1, 1)
+        GameTooltip:AddLine(("Reads a Scroll of Liminal Passage on them: you teleport to them. You both need to be resting (inn or city), out of combat. Scrolls left: %d."):format(ns.LiminalCount()), nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self)
+        local leave = self.look:GetScript("OnLeave")
+        if leave then leave(self.look) end
+        GameTooltip:Hide()
+    end)
+    row:HookScript("OnHide", function() if not InCombat() then b:Hide() end end)
+    rawset(row, "oksGo", b)
+    gos[#gos + 1] = b
+    return b
+end
+
+function ns.UpdateGo(row, req, place)
+    if not row or InCombat() then return end
+    local unit, scrolls = ns.LiminalFor(req)
+    local b = rawget(row, "oksGo")
+    if not unit then
+        if b then b:Hide(); b:ClearAllPoints() end
+        return
+    end
+    b = b or MakeGo(row)
+    b.target = req.name
+    b:SetAttribute("type", "item")
+    b:SetAttribute("item", "item:" .. LIMINAL)
+    b:SetAttribute("unit", unit)
+    b.look:SetText(("Go %d"):format(scrolls))
+    b:ClearAllPoints()
+    place(b)
+    b:SetFrameStrata(row:GetFrameStrata() or "HIGH")
+    b:SetFrameLevel((row:GetFrameLevel() or 1) + 8)
+    b:SetShown(row:IsVisible() and true or false)
+end
+
 -- Combat: hide every Portal button (the Link button shows again); redraw after.
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_REGEN_DISABLED")
@@ -170,6 +204,10 @@ ev:SetScript("OnEvent", function(_, event)
             b:Hide()
             b:ClearAllPoints()
             if b.link then b.link:SetAlpha(1) end
+        end
+        for _, b in ipairs(gos) do
+            b:Hide()
+            b:ClearAllPoints()
         end
     else
         if ns.Changed then ns.Changed() end

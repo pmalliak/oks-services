@@ -246,6 +246,7 @@ local function RenderCompact(list, colors)
             row.link:SetEnabled(ns.UI.HasLink(req) or ns.UI.WantsTrade(req))
             row.link:SetText(ns.UI.LinkLabel(req))
             if ns.UpdateCast then ns.UpdateCast(row.link, req) end
+            if ns.UpdateGo then ns.UpdateGo(row, req, function(b) b:SetPoint("RIGHT", row.status, "LEFT", -4, 0) end) end
         end
     end
 end
@@ -280,6 +281,7 @@ local function Render()
             row.link:SetEnabled(ns.UI.HasLink(req) or ns.UI.WantsTrade(req))
             row.link:SetText(ns.UI.LinkLabel(req))
             if ns.UpdateCast then ns.UpdateCast(row.link, req) end
+            if ns.UpdateGo then ns.UpdateGo(row, req, function(b) b:SetPoint("RIGHT", row.status, "LEFT", -4, 0) end) end
         end
     end
     local db = ns.DB()
