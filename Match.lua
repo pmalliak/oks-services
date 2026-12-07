@@ -59,6 +59,7 @@ local QUALIFIER = {
     minor = true, lesser = true, greater = true, major = true, superior = true, excellent = true,
     mighty = true, advanced = true, power = true, enchant = true, the = true, of = true,
 }
+local RANK_WORD = { minor = true, lesser = true, greater = true, major = true, superior = true, excellent = true }
 -- Effects that need the slot too: "agi" alone could be a cloak, boots or a weapon.
 local NEEDS_SLOT = {
     AGI = true, STR = true, STAM = true, INT = true, SPI = true, STATS = true, HEALTH = true,
@@ -128,7 +129,9 @@ function M.Read(text)
     for id in text:gmatch("|Htrade:[^:]*:(%d+)") do spells[tonumber(id)] = true end
     local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", "")
     plain = plain:gsub("|T.-|t", ""):gsub("{.-}", " ")
-    local low = plain:lower()
+    -- Item and spell names in links ("[Holy Bologna: ...]") are not words of
+    -- the ask; the link itself is read above.
+    local low = plain:gsub("%[.-%]", " "):lower()
     low = low:gsub("two[%s%-]?hand[a-z]*", "2h"):gsub("2[%s%-]hand[a-z]*", "2h")
     low = low:gsub("thunder%s+bluff", "thunderbluff"):gsub("spell%s+power", "spellpower")
     low = low:gsub("run%s+speed", "runspeed"):gsub("all%s+stats", "allstats")
@@ -228,6 +231,9 @@ function M.EnchantRules(name)
         end
     end
     if #tokens == 0 then tokens = { (effect:lower():gsub("[^%w]", "")) } end
+    -- One plain word ("Holy Power" -> "holy") is too loose alone: it needs the
+    -- slot too, unless it is a well-known enchant name (crusader, fiery...).
+    if #tokens == 1 and not (M.IsNamedEnchant and M.IsNamedEnchant(tokens[1])) then needsSlot = true end
     local r = {}
     if needsSlot then r[1] = slot end
     for _, t in ipairs(tokens) do r[#r + 1] = t end
@@ -236,7 +242,18 @@ function M.EnchantRules(name)
     for _, other in ipairs(ALL_SLOTS) do
         if other ~= slot and not (slot == "2H" and other == "WEAPON") then r.no[#r.no + 1] = other end
     end
-    return { r }
+    local rules = { r }
+    -- The whole effect name also works without the slot: "holy power".
+    local full = {}
+    for w in effect:lower():gmatch("[%w']+") do
+        w = w:gsub("'", "")
+        if not RANK_WORD[w] and w ~= "enchant" and w ~= "of" and w ~= "the" then full[#full + 1] = CANON[w] or w end
+    end
+    if #full >= 2 and needsSlot then
+        full.no = r.no
+        rules[2] = full
+    end
+    return rules
 end
 
 -- Ranks of the same enchant: "Minor Agility" < "Lesser" < plain < "Greater" ...
@@ -333,6 +350,9 @@ local function OfferAd(line)
         end
         -- "ill enchant it", "ill port you"
         if w[i] == "ill" and SERVICE_TOKEN[c[i + 1] or ""] then return true end
+        -- "any priests want ...", "cheaper than ah": selling
+        if w[i] == "any" and (w[i + 2] == "want" or w[i + 2] == "wants") then return true end
+        if w[i] == "cheaper" and w[i + 1] == "than" then return true end
         -- "anyone want / anybody need / who needs" followed by a service or "their/your"
         if (w[i] == "anyone" or w[i] == "anybody" or w[i] == "who" or w[i] == "whos") and WANT[w[i + 1] or ""] then
             for k = i + 2, math.min(#w, i + 6) do
@@ -438,6 +458,7 @@ local function NamesEnchant(line)
     return false
 end
 M.NamesEnchant = NamesEnchant
+function M.IsNamedEnchant(w) return NAMED_ENCHANTS[(w or ""):lower()] == true end
 
 function M.IsSlot(t)
     for _, s in ipairs(ALL_SLOTS) do if s == t then return true end end

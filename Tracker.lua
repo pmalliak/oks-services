@@ -115,8 +115,16 @@ end
 
 -- The four main buttons stretch with the list's width. Link is greyed out
 -- when the request names no recipe (portals, water, "LF enchanter").
+-- The Hi button hides when greeting on join is on (Options, Messages).
+local function HiShown() return not ns.DB().greetOnJoin end
+
 local function LayoutButtons(row)
-    local width = (row:GetWidth() or (W - 12)) - 9 - 5 - 20 - 2 * 5 - 32
+    local hi = HiShown()
+    row.greet:SetShown(hi)
+    row.invite:ClearAllPoints()
+    if hi then row.invite:SetPoint("LEFT", row.greet, "RIGHT", 2, 0)
+    else row.invite:SetPoint("BOTTOMLEFT", 9, 5) end
+    local width = (row:GetWidth() or (W - 12)) - 9 - 5 - 20 - 2 * 5 - (hi and 32 or 0)
     local each = math.max(40, math.floor(width / 4))
     row.greet:SetWidth(30)
     row.invite:SetWidth(each)
@@ -242,6 +250,10 @@ local function RenderCompact(list, colors)
             row.line:SetText(("|c%s%s|r %s  |cffffd100%s|r  |cff909090%s|r"):format(cc, req.name, ns.LevelText(req),
                 table.concat(labels, ", "), msg))
             row.status:SetText(("|c%s%s|r"):format(colors[req.status] or "ffffffff", req.status))
+            local hi = HiShown()
+            row.greet:SetShown(hi)
+            row.status:ClearAllPoints()
+            row.status:SetPoint("RIGHT", hi and row.greet or row.invite, "LEFT", -6, 0)
             row.invite:SetText(ns.InviteLabel(req))
             row.link:SetEnabled(ns.UI.HasLink(req) or ns.UI.WantsTrade(req))
             row.link:SetText(ns.UI.LinkLabel(req))
@@ -276,6 +288,7 @@ local function Render()
             for _, f in ipairs(req.found) do labels[#labels + 1] = f.label end
             row.wants:SetText(table.concat(labels, ", "))
             row.msg:SetText(Said(req))
+            LayoutButtons(row)
             local inGroup = ns.InGroup(req.name)
             row.invite:SetText(ns.InviteLabel(req))
             row.link:SetEnabled(ns.UI.HasLink(req) or ns.UI.WantsTrade(req))

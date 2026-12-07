@@ -417,6 +417,7 @@ local function RenderRequests()
             row.link:SetEnabled(HasLink(req) or WantsTrade(req))
             row.link:SetText(LinkLabel(req))
             if ns.UpdateCast then ns.UpdateCast(row.link, req) end
+            row.greet:SetShown(not ns.DB().greetOnJoin)   -- greeting on join: no Hi button
             if ns.UpdateGo then ns.UpdateGo(row, req, function(b) b:SetPoint("RIGHT", row.greet, "LEFT", -2, 0) end) end
         end
     end
@@ -942,7 +943,7 @@ local function BuildOptionsPage(parent)
     Note(msg, "Whisper opens a menu: the line for their service, then your quick replies, sent with one click. %s = what they asked for, {name} = their name.")
     Field(msg, "Quick replies", 300, function() return db.quickReplies end, function(v) db.quickReplies = v end, "Lines in the Whisper menu, split with ; (semicolon).")
     Field(msg, "Greet", 230, function() return db.greet end, function(v) db.greet = v end, "Sent by the Hi button.")
-    Toggle(msg, "Greet automatically when they join", function() return db.greetOnJoin end, function(v) db.greetOnJoin = v end)
+    Toggle(msg, "Greet automatically when they join (hides the Hi button)", function() return db.greetOnJoin end, function(v) db.greetOnJoin = v; ns.Changed() end)
     Toggle(msg, "Greet in party chat (once they joined)", function() return db.greetParty end, function(v) db.greetParty = v end)
     Field(msg, "Yell: enchanting", 300, function() return db.yellEnch end, function(v) db.yellEnch = v end, "Yell button, Enchanting. Macro: /svc yell ench")
     Field(msg, "Yell: portals & water", 300, function() return db.yellPort end, function(v) db.yellPort = v end, "Yell button, Portals and water. Macro: /svc yell port")

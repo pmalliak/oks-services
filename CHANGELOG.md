@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.18
+
+- Fix: names inside item links no longer count as words ("[Holy Bologna: ...]" matched Gloves - Holy Power).
+- An enchant known by one plain word ("holy") now needs the slot too ("holy gloves") or its full name ("holy power"). Named ones like Crusader still match alone.
+- More seller lines skipped: "any priests want ...", "cheaper than AH".
+- The Hi button hides when "Greet automatically when they join" is on.
+
 ## 0.4.17
 
 - Go is its own small button now (next to Hi in the window, next to the status in the side list). The Link button stays Link.
