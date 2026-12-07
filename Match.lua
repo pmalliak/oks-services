@@ -199,7 +199,10 @@ local function RuleHits(line, rule)
     for _, t in ipairs(rule) do
         if not Has(line, t) then return false end
     end
-    if rule.no then
+    -- Another slot named only blocks it when its own slot is not named too:
+    -- "healing on neck and wrist" still asks for the bracer one.
+    local own = rule.slot and Has(line, rule.slot) and not (rule.slot == "WEAPON" and Has(line, "2H"))
+    if rule.no and not own then
         for _, t in ipairs(rule.no) do
             if Has(line, t) then return false end
         end
@@ -238,7 +241,7 @@ function M.EnchantRules(name)
     if needsSlot then r[1] = slot end
     for _, t in ipairs(tokens) do r[#r + 1] = t end
     -- Not when the line names another slot. A 2H enchant may be asked as "2h weapon".
-    r.no = {}
+    r.no, r.slot = {}, slot
     for _, other in ipairs(ALL_SLOTS) do
         if other ~= slot and not (slot == "2H" and other == "WEAPON") then r.no[#r.no + 1] = other end
     end
@@ -250,7 +253,7 @@ function M.EnchantRules(name)
         if not RANK_WORD[w] and w ~= "enchant" and w ~= "of" and w ~= "the" then full[#full + 1] = CANON[w] or w end
     end
     if #full >= 2 and needsSlot then
-        full.no = r.no
+        full.no, full.slot = r.no, slot
         rules[2] = full
     end
     return rules

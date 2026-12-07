@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.29
+
+- Lines asking for several enchants at once are caught: "WTB Healing on neck and wrist and insight on weapon" matches the neck, bracer and weapon ones. Naming another slot only rules an enchant out when its own slot is not named too.
+
 ## 0.4.28
 
 - Adverts in Trade: the Yell menu now has Trade and Yell sections (Enchanting / Portals and water in each). Macros: /svc trade ench|port, /svc yell ench|port, and /svc ad ench|port uses your choice in Options, Messages (Trade by default).
