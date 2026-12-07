@@ -558,9 +558,13 @@ local function SvcEntries()
             note = ("%d of %d recipes listed"):format(#ids, total)
         end
         -- The header's box turns the whole profession on or off.
+        db.travelGroups = db.travelGroups or {}
         list[#list + 1] = { kind = "header", text = title, note = note, fold = key,
             get = function() return s[key].on or s[anyKey].on end,
-            set = function(v) s[key].on = v; s[anyKey].on = v end }
+            set = function(v) s[key].on = v; s[anyKey].on = v end,
+            -- "I travel" for the whole profession: every recipe and "LF enchanter/tailor".
+            travel = function() return db.travelGroups[key] end,
+            setTravel = function(v) db.travelGroups[key] = v or nil; db.travelGroups[anyKey] = v or nil end }
         if s[key].on or s[anyKey].on then
             Group(anyKey, anyLabel, "Anyone asking for an " .. (key == "enchanting" and "enchanter" or "tailor") .. " in general.")
             Group(key, "Known " .. title:lower() .. " recipes", "People asking for one of your listed recipes, by its words or a link.")
@@ -584,7 +588,7 @@ local function SvcEntries()
                         return table.concat(parts, ", ")
                     end
                     list[#list + 1] = { kind = "toggle", indent = 2, label = label, recipe = id,
-                        travel = function() return db.travelRecipes[id] end,
+                        travel = function() return db.travelRecipes[id] or db.travelGroups[key] end,
                         setTravel = function(v) db.travelRecipes[id] = v or nil end,
                         get = function() return ns.RecipeOn(key, id, r.name) end,
                         set = function(v) db.recipeOff[id] = (not v) or nil end,

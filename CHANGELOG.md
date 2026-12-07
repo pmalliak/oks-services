@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.22
+
+- "I travel" switch on the Enchanting and Tailoring headers (Services tab, off by default): covers every recipe of that profession and "LF enchanter/tailor". Recipe rows show it as on while the profession switch is on.
+
 ## 0.4.21
 
 - Mages are never listed or invited for portals, water or food (they make their own). Their other asks, like enchants, still count.
