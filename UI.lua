@@ -401,7 +401,7 @@ local function RenderRequests()
         row.req = req
         row:SetShown(req ~= nil)
         if req then
-            row.name:SetText(("|c%s%s|r  %s"):format(ClassColor(req.class), req.name, ns.LevelText(req)))
+            row.name:SetText(("|c%s%s|r  %s  %s"):format(ClassColor(req.class), req.name, ns.LevelText(req), ns.TownText(req)))
             local labels = {}
             for _, f in ipairs(req.found) do labels[#labels + 1] = f.label end
             row.wants:SetText("")

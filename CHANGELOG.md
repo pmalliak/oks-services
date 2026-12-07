@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.19
+
+- Cards show the town of a player once they join your group, colored: green when they are in your town, orange when they are somewhere else, grey after they leave (last place seen). It updates every few seconds while they are in the group, so you see them arrive.
+
 ## 0.4.18
 
 - Fix: names inside item links no longer count as words ("[Holy Bologna: ...]" matched Gloves - Holy Power).

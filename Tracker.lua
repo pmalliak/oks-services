@@ -247,8 +247,9 @@ local function RenderCompact(list, colors)
             local labels = {}
             for _, f in ipairs(req.found) do labels[#labels + 1] = f.label end
             local msg = Said(req)
-            row.line:SetText(("|c%s%s|r %s  |cffffd100%s|r  |cff909090%s|r"):format(cc, req.name, ns.LevelText(req),
-                table.concat(labels, ", "), msg))
+            local town = ns.TownText(req)
+            row.line:SetText(("|c%s%s|r %s%s  |cffffd100%s|r  |cff909090%s|r"):format(cc, req.name, ns.LevelText(req),
+                town ~= "" and ("  " .. town) or "", table.concat(labels, ", "), msg))
             row.status:SetText(("|c%s%s|r"):format(colors[req.status] or "ffffffff", req.status))
             local hi = HiShown()
             row.greet:SetShown(hi)
@@ -282,7 +283,8 @@ local function Render()
         if req then
             local cc = ns.UI.ClassColor(req.class)
             row.accent:SetColorTexture(Hex(cc))
-            row.name:SetText(("|c%s%s|r  %s  |cff808080%s, %s|r"):format(cc, req.name, ns.LevelText(req), req.source, ns.UI.Ago(req.time)))
+            local town = ns.TownText(req)
+            row.name:SetText(("|c%s%s|r  %s  %s|cff808080%s, %s|r"):format(cc, req.name, ns.LevelText(req), town ~= "" and (town .. "  ") or "", req.source, ns.UI.Ago(req.time)))
             row.status:SetText(("|c%s%s|r"):format(colors[req.status] or "ffffffff", req.status))
             local labels = {}
             for _, f in ipairs(req.found) do labels[#labels + 1] = f.label end

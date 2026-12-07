@@ -568,6 +568,41 @@ function ns.SameZone(req)
     return nil, "the game does not say where they are"
 end
 
+-- Where a group member is, for the card: their town (map name) and whether
+-- it is yours. Kept on the request (req.town, req.townSame); true if it changed.
+function ns.LookTown(req)
+    local same, how, where = ns.SameZone(req)
+    if same == nil then return false end
+    local town
+    if (how == "map" or how == "raid list") and type(where) == "string" then town = where
+    elseif where == "another continent" then town = "another continent"
+    else town = same and "near you" or "elsewhere" end
+    if req.town == town and req.townSame == same then return false end
+    req.town, req.townSame = town, same
+    return true
+end
+
+-- Colored town text for a card: green in your town, orange elsewhere, grey
+-- once they have left the group (last place seen).
+function ns.TownText(req)
+    if not req or not req.town then return "" end
+    local color = not ns.InGroup(req.name) and "ff808080" or (req.townSame and "ff5fd35f" or "ffff8c3f")
+    return ("|c%s%s|r"):format(color, req.town)
+end
+
+-- Every few seconds while you are in a group, look where the members you
+-- invited are (they move: walking over, taking your portal).
+if C_Timer and C_Timer.NewTicker then
+    C_Timer.NewTicker(3, function()
+        if not (IsInGroup and IsInGroup()) or not ns.requests then return end
+        local changed = false
+        for _, r in ipairs(ns.requests) do
+            if ns.InGroup(r.name) and ns.LookTown(r) then changed = true end
+        end
+        if changed then ns.Changed() end
+    end)
+end
+
 -- /svc where: what the zone check sees for everyone in your group.
 function ns.WhereReport()
     local raid = IsInRaid and IsInRaid()
@@ -600,6 +635,7 @@ function ns.CheckCity(req, tries)
         if id and db.travelRecipes and db.travelRecipes[id] then req.cityChecked = true return end
     end
     local same, how, where = ns.SameZone(req)
+    ns.LookTown(req)
     if same == nil then
         tries = (tries or 0) + 1
         if tries < 6 then C_Timer.After(1, function() ns.CheckCity(req, tries) end)
@@ -855,6 +891,7 @@ function ns.OnSystem(text)
                 end
                 if e[2] == "Joined" then
                     req.joined = time()
+                    C_Timer.After(1, function() if ns.LookTown(req) then ns.Changed() end end)
                     C_Timer.After(1, function() ns.CheckCity(req) end)
                     C_Timer.After(1.5, function() ns.GreetOnJoin(req) end)
                 end
@@ -906,6 +943,7 @@ events:SetScript("OnEvent", function(_, event, ...)
                 if r.status ~= "Joined" and r.status ~= "In group" then
                     r.status = "Joined"
                     r.joined = r.joined or time()
+                    C_Timer.After(1, function() if ns.LookTown(r) then ns.Changed() end end)
                     C_Timer.After(1, function() ns.CheckCity(r) end)
                     C_Timer.After(1.5, function() ns.GreetOnJoin(r) end)
                 end
