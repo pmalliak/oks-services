@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.25
+
+- Wrong city kick uses their party slot (party2, party3...) instead of the name. If the game still blocks the kick ("Interface action failed because of an AddOn"), the card says "Wrong city, kick" and chat tells you to click Kick; they already got your whisper.
+- /svc recipes [word]: lists your saved recipes (e.g. /svc recipes neck) and why one is hidden (grey, best rank only, counted as rod/oil/wand).
+
 ## 0.4.24
 
 - Services tab: recipes are grouped like the profession window (Boots, Bracer, Chest...), in its order. Each group has a box that turns all its recipes on or off, and + / - to show or hide them. Open the profession window once to load its order; until then enchants are grouped by slot.

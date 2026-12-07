@@ -680,9 +680,15 @@ function ns.CheckCity(req, tries)
     req.cityChecked = true
     ns.Debug("city check %s: %s via %s (%s)", req.name, same and "same" or "elsewhere", tostring(how), tostring(where))
     if same then return end
-    ns.Print("%s is not in your city (%s): kicked.", req.name, tostring(where))
+    ns.Print("%s is not in your city (%s): kicking.", req.name, tostring(where))
     local kick = (C_PartyInfo and C_PartyInfo.UninviteUnit) or UninviteUnit
-    local kicked = kick and pcall(kick, req.full)
+    -- Kick by their party unit (party2...), which works with others in the group
+    -- too; by name if we cannot find the unit. If the game blocks it (it can want a
+    -- click), OnBlocked turns the status into "Wrong city, kick": click Kick.
+    ns.kicking = req
+    local unit = UnitFor(req)
+    local kicked = kick and pcall(kick, unit or req.full)
+    C_Timer.After(1, function() if ns.kicking == req then ns.kicking = nil end end)
     local msg = db.wrongCityMsg or ""
     if msg ~= "" then
         local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
@@ -691,7 +697,7 @@ function ns.CheckCity(req, tries)
         msg = msg:gsub("{name}", (req.name:gsub("%%", "%%%%"))):gsub("{city}", (here:gsub("%%", "%%%%")))
         if send then pcall(send, msg, "WHISPER", nil, req.full) end
     end
-    req.status = kicked and "Wrong city" or "Wrong city, kick"
+    if req.status ~= "Wrong city, kick" then req.status = kicked and "Wrong city" or "Wrong city, kick" end
     ns.Changed()
 end
 
@@ -945,6 +951,15 @@ end
 -- switch to invite-by-button and say so once.
 local function OnBlocked(addon, func)
     if addon ~= ADDON then return end
+    -- The wrong city kick was blocked: they stay until you click Kick.
+    if type(func) == "string" and func:lower():find("uninvite") and ns.kicking then
+        local req = ns.kicking
+        ns.kicking = nil
+        req.status = "Wrong city, kick"
+        ns.Print("The game blocked the kick of %s: click Kick on their card (they got your whisper).", req.name)
+        ns.Changed()
+        return
+    end
     if type(func) == "string" and func:lower():find("invite") and not func:lower():find("uninvite") and not func:lower():find("request") then
         local db = ns.DB()
         if not db.clickInvite then
@@ -1036,6 +1051,27 @@ SlashCmdList.OKSSERVICES = function(msg)
         ns.Yell("port")
     elseif msg == "where" then
         ns.WhereReport()
+    elseif msg:match("^recipes") then
+        -- /svc recipes [word]: every saved recipe (with the word), and why one is hidden.
+        local want = strtrim(msg:sub(8))
+        local c = ns.CharDB()
+        local n = 0
+        for _, prof in ipairs({ "enchanting", "tailoring" }) do
+            local shown = {}
+            for _, id in ipairs(ns.VisibleRecipes(prof)) do shown[id] = true end
+            local s = ns.DB().services[prof]
+            for id, r in pairs(c.recipes[prof] or {}) do
+                if want == "" or r.name:lower():find(want, 1, true) then
+                    n = n + 1
+                    local why = shown[id] and "listed"
+                        or (r.trivial and s.hideGrey and "hidden: grey (Hide grey is on)")
+                        or (prof == "enchanting" and not r.name:find("^Enchant ") and "hidden: counted as rod/oil/wand")
+                        or (s.bestOnly and "hidden: Best rank only") or "hidden"
+                    ns.Print("%s [%s] %s%s", r.name, ns.RecipeCategory(prof, r), why, ns.DB().recipeOff[id] and ", switched off" or "")
+                end
+            end
+        end
+        if n == 0 then ns.Print("No saved recipe%s. Open your profession window once.", want ~= "" and (" with \"" .. want .. "\"") or "") end
     elseif msg:match("^why ") then
         local line = ns.Match.Read(msg:sub(5))
         local found = ns.Match.Find(line, ns.Services())
