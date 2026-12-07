@@ -5,6 +5,7 @@ local ADDON, ns = ...
 local W, H = 740, 600
 local REQ_ROW_H, REQ_ROWS, REQ_MAX = 46, 8, 20
 local SVC_ROW_H, SVC_ROWS, SVC_MAX = 22, 16, 44
+local SVC_COL_INVITE, SVC_COL_TRAVEL = -170, -90   -- right edge of the switch, from the row's right
 local MIN_W, MIN_H, MAX_W, MAX_H = 680, 560, 1400, 1000
 local RUNE_OF_PORTALS = 17032
 
@@ -638,7 +639,11 @@ end
 local function BuildSvcRow(page, i)
     local row = CreateFrame("Frame", nil, page)
     row:SetHeight(SVC_ROW_H)
-    row:SetPoint("TOPLEFT", 14, -32 - (i - 1) * SVC_ROW_H)
+    row:SetPoint("TOPLEFT", 14, -50 - (i - 1) * SVC_ROW_H)
+    -- Faint band behind group lines (profession, slot) so the list reads in blocks.
+    row.bg = row:CreateTexture(nil, "BACKGROUND")
+    row.bg:SetAllPoints()
+    row.bg:SetColorTexture(1, 1, 1, 0)
     row:SetPoint("RIGHT", page, "RIGHT", -26, 0)
     row.header = Text(row, "GameFontNormal")
     row.header:SetPoint("LEFT", 2, 0)
@@ -650,20 +655,21 @@ local function BuildSvcRow(page, i)
             ns.Changed()
         end
     end)
-    row.invite = Check(row, "Auto-invite", function(_, v)
+    -- Fixed columns (titles above the list): Auto-invite | I travel | Words.
+    row.invite = Check(row, "", function(_, v)
         if row.entry and row.entry.setInvite then
             row.entry.setInvite(v)
             ns.Changed()
         end
     end)
-    row.invite:SetPoint("RIGHT", row, "RIGHT", -160, 0)
-    row.travel = Check(row, "I travel", function(_, v)
+    row.invite:SetPoint("RIGHT", row, "RIGHT", SVC_COL_INVITE, 0)
+    row.travel = Check(row, "", function(_, v)
         if row.entry and row.entry.setTravel then
             row.entry.setTravel(v)
             ns.Changed()
         end
     end)
-    row.travel:SetPoint("RIGHT", row, "RIGHT", -160, 0)
+    row.travel:SetPoint("RIGHT", row, "RIGHT", SVC_COL_TRAVEL, 0)
     Tooltip(row.travel, "I travel", "On: someone who asks for this and joins from another city is not kicked by the wrong city check. For services or recipes you go to them for.")
     Tooltip(row.invite, "Auto-invite", "On: people asking for this are invited right away. Off: they are only listed and you click Invite.\n\nNeeds \"Invite automatically\" on in Options (or the Auto-invite button on the Requests tab).")
     row.keys = Button(row, "Words", 60, function()
@@ -743,11 +749,8 @@ local function RenderServices()
             row.fold:SetShown(isHeader and e.fold ~= nil and (e.foldAlways or e.get()) and true or false)
             row.invite:SetShown(e.setInvite ~= nil)
             row.travel:SetShown(e.setTravel ~= nil)
-            if e.setTravel then
-                row.travel:SetChecked(e.travel() and true or false)
-                row.travel:ClearAllPoints()
-                row.travel:SetPoint("RIGHT", row, "RIGHT", e.setInvite and -280 or -160, 0)
-            end
+            if e.setTravel then row.travel:SetChecked(e.travel() and true or false) end
+            row.bg:SetColorTexture(1, 1, 1, isHeader and (e.indent and 0.035 or 0.07) or 0)
             row.keys:SetShown(e.setKeys ~= nil)
             row.del:SetShown(e.custom ~= nil)
             if isHeader then
@@ -783,6 +786,20 @@ local function BuildServicesPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetAllPoints()
     page.rows = {}
+    -- Column titles, lined up with the switches in every row.
+    local function Col(text, x, tip)
+        local f = CreateFrame("Frame", nil, page)
+        f:SetSize(70, 14)
+        f:SetPoint("TOPRIGHT", page, "TOPRIGHT", -26 + x, -34)
+        f.text = Text(f, "GameFontNormalSmall", "CENTER")
+        f.text:SetAllPoints()
+        f.text:SetText(text)
+        f:EnableMouse(true)
+        Tooltip(f, text, tip)
+    end
+    Col("Auto-invite", SVC_COL_INVITE + 22, "People asking for this are invited right away. Off: only listed, you click Invite.")
+    Col("I travel", SVC_COL_TRAVEL + 22, "No wrong city kick for this: you go to them.")
+    Col("Words", 3, "The words that match it in chat. Click a row's Words to set your own.")
     for i = 1, SVC_MAX do page.rows[i] = BuildSvcRow(page, i) end
     page.scrollText = Text(page, "GameFontDisableSmall", "RIGHT")
     page.scrollText:SetPoint("BOTTOMRIGHT", -16, 10)
@@ -1087,7 +1104,7 @@ local function Build()
     local function Fit()
         local h = frame:GetHeight() or H
         REQ_ROWS = math.max(3, math.min(REQ_MAX, math.floor((h - 70) / REQ_ROW_H)))
-        SVC_ROWS = math.max(5, math.min(SVC_MAX, math.floor((h - 60) / SVC_ROW_H)))
+        SVC_ROWS = math.max(5, math.min(SVC_MAX, math.floor((h - 78) / SVC_ROW_H)))
     end
     frame:SetScript("OnSizeChanged", function()
         Fit()

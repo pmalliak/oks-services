@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.27
+
+- Services tab tidied: fixed columns with titles at the top (Auto-invite, I travel, Words), so each switch is always in the same place; profession and slot lines get a faint band.
+
 ## 0.4.26
 
 - "Hide grey (trivial) recipes" only tidies the Services list now: grey recipes are still matched in chat (a grey neck enchant is still worth selling).
