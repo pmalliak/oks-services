@@ -1,8 +1,7 @@
--- Cast.lua: on a portal request, the Link button's place holds a Portal
--- button that casts the portal they asked for. Casting needs a secure button,
--- so it sits on top of the Link button (parented to UIParent, so the panel's
--- own rows stay free to change in combat). In combat the Portal buttons hide
--- and the Link button shows; they come back after combat.
+-- Cast.lua: secure buttons over the Link button of a request. Portal casts
+-- the portal they asked for; Go reads a Scroll of Liminal Passage on a group
+-- member you travel to. Parented to UIParent so the panel rows stay free to
+-- change in combat. In combat they hide and Link shows; they come back after.
 
 local ADDON, ns = ...
 
@@ -62,8 +61,13 @@ local function Make(link)
         local enter = self.look:GetScript("OnEnter")
         if enter then enter(self.look) end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Portal: " .. (self.city or "?"), 1, 1, 1)
-        GameTooltip:AddLine("Casts the portal they asked for.", nil, nil, nil, true)
+        if self.mode == "liminal" then
+            GameTooltip:SetText("Liminal Passage to " .. (self.target or "?"), 1, 1, 1)
+            GameTooltip:AddLine(("Reads a Scroll of Liminal Passage on them: you teleport to them. You both need to be resting (inn or city), out of combat. Scrolls left: %d."):format(ns.LiminalCount()), nil, nil, nil, true)
+        else
+            GameTooltip:SetText("Portal: " .. (self.city or "?"), 1, 1, 1)
+            GameTooltip:AddLine("Casts the portal they asked for.", nil, nil, nil, true)
+        end
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function(self)
@@ -79,22 +83,69 @@ local function Make(link)
     return b
 end
 
--- Called when a row shows a request: puts the Portal button over `link`
--- for a portal request you can cast, or takes it away.
+-- Scroll of Liminal Passage (Forever, mage): teleports you to a party member
+-- when you are both resting in an inn or city. Item 213548.
+local LIMINAL = 213548
+
+function ns.LiminalCount()
+    local count = (C_Item and C_Item.GetItemCount) or GetItemCount
+    if not count then return 0 end
+    local ok, n = pcall(count, LIMINAL)
+    return ok and tonumber(n) or 0
+end
+
+-- Whether to offer the scroll for this request: they are in your group, the
+-- wrong city kick does not apply to them (off, or a recipe you travel for),
+-- they are not where you are, and you have a scroll.
+function ns.LiminalFor(req)
+    if not req or not ns.InGroup(req.name) then return nil end
+    local db = ns.DB()
+    local travel = not db.wrongCityKick
+    if not travel then
+        for _, f in ipairs(req.found or {}) do
+            local id = type(f.id) == "string" and tonumber(f.id:match("^recipe:(%d+)$"))
+            if id and db.travelRecipes and db.travelRecipes[id] then travel = true end
+        end
+    end
+    if not travel then return nil end
+    local unit = ns.UnitOf and ns.UnitOf(req)
+    if not unit then return nil end
+    if ns.SameZone and ns.SameZone(req) == true then return nil end
+    local n = ns.LiminalCount()
+    if n <= 0 then return nil end
+    return unit, n
+end
+
+-- Called when a row shows a request: puts a secure button over `link`:
+-- Portal (casts the portal they asked for) or Go (reads Liminal Passage on
+-- them), or takes it away.
 function ns.UpdateCast(link, req)
     if not link or InCombat() then return end
     local id, city = ns.PortalFor(req)
+    local unit, scrolls
+    if not id then unit, scrolls = ns.LiminalFor(req) end
     local b = rawget(link, "oksCast")
-    if not id then
+    if not id and not unit then
         if b then b:Hide(); b:ClearAllPoints() end
         link:SetAlpha(1)
         return
     end
     b = b or Make(link)
-    b.city = city
-    b:SetAttribute("type", "spell")
-    b:SetAttribute("spell", SpellName(id) or id)
-    b.look:SetText(city == "Thunder Bluff" and "TB" or "Portal")
+    if id then
+        b.city, b.mode = city, "portal"
+        b:SetAttribute("type", "spell")
+        b:SetAttribute("spell", SpellName(id) or id)
+        b:SetAttribute("item", nil)
+        b:SetAttribute("unit", nil)
+        b.look:SetText(city == "Thunder Bluff" and "TB" or "Portal")
+    else
+        b.city, b.mode, b.target = nil, "liminal", req.name
+        b:SetAttribute("type", "item")
+        b:SetAttribute("item", "item:" .. LIMINAL)
+        b:SetAttribute("spell", nil)
+        b:SetAttribute("unit", unit)
+        b.look:SetText(("Go %d"):format(scrolls))
+    end
     b:ClearAllPoints()
     b:SetAllPoints(link)
     b:SetFrameStrata(link:GetFrameStrata() or "HIGH")
@@ -112,6 +163,7 @@ end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_REGEN_DISABLED")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+ev:RegisterEvent("BAG_UPDATE_DELAYED")
 ev:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_REGEN_DISABLED" then
         for _, b in ipairs(casts) do

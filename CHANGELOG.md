@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.16
+
+- Go button (Scroll of Liminal Passage): when someone who joined is elsewhere and the wrong city kick does not apply to them (kick off, or a recipe set to I travel), the Link button becomes "Go N" (N = scrolls in your bags). One click reads the scroll on them and you teleport to them. You both need to be resting (inn or city), out of combat.
+
 ## 0.4.15
 
 - "Only auto-invite clear asks" is off by default (switch it on in Options, Invites).
