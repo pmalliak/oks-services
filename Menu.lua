@@ -63,6 +63,12 @@ local function Slots()
     return slots, by
 end
 
+-- The clickable recipe link, or its plain name when the game gives none.
+local function Named(e)
+    local link = ns.UI and ns.UI.RecipeLink and ns.UI.RecipeLink(e.spell or e.id, e.item)
+    return link or e.label
+end
+
 local function Short(e) return (e.label:gsub("^.- %- ", "")) end
 
 -- The slot a customer named ("boots", "wrist", "2h"), from their words.
@@ -189,9 +195,9 @@ function Menu.Handle(text, sender, guid)
     if mats or (cmd ~= "enchant" and not order) then
         local line, total = Menu.Mats(e)
         if not line then
-            Reply(sender, e.label .. ": I do not have the materials list at hand, ask me.")
+            Reply(sender, Named(e) .. ": I do not have the materials list at hand, ask me.")
         else
-            Reply(sender, ("%s: %s%s"):format(e.label, line, total and ("  (about " .. Gold(total) .. " at the auction house)") or ""))
+            Reply(sender, ("%s: %s%s"):format(Named(e), line, total and ("  (about " .. Gold(total) .. " at the auction house)") or ""))
         end
         Reply(sender, ("To order: !enchant %s %d"):format(word, n))
         return true
@@ -199,6 +205,6 @@ function Menu.Handle(text, sender, guid)
 
     -- !enchant boots 2: on the list, like any request (auto-invite as usual).
     ns.Order(sender, guid, text, e)
-    Reply(sender, ("Got it: %s. %s"):format(e.label, db.menuOrderMsg or ""))
+    Reply(sender, ("Got it: %s. %s"):format(Named(e), db.menuOrderMsg or ""))
     return true
 end

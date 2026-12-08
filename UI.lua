@@ -1188,7 +1188,7 @@ end
 -- `fromChat`: opened by a new request. Goes to the Requests tab but never
 -- steals focus from a box you are typing in.
 -- Helpers the side list (Tracker.lua) shares.
-ns.UI = { WantsTrade = WantsTrade, LinkLabel = LinkLabel, Greet = Greet, Whisper = Whisper, Link = Link, HasLink = HasLink, Kick = Kick, Thank = Thank, ClassColor = ClassColor, Ago = Ago, STATUS_COLOR = STATUS_COLOR, Tooltip = Tooltip }
+ns.UI = { RecipeLink = RecipeLink, WantsTrade = WantsTrade, LinkLabel = LinkLabel, Greet = Greet, Whisper = Whisper, Link = Link, HasLink = HasLink, Kick = Kick, Thank = Thank, ClassColor = ClassColor, Ago = Ago, STATUS_COLOR = STATUS_COLOR, Tooltip = Tooltip }
 
 function ns.ShowPanel(fromChat)
     -- With the side list on, new requests show there instead of opening the big window.

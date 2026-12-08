@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- Whisper menu: the !mats answer and the "Got it" order whisper start with the clickable recipe link, followed by the materials and cost as text.
+
 ## 0.5.0
 
 - Whisper menu for customers (Menu.lua, on by default, switch in Options, Messages):
