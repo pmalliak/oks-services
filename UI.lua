@@ -466,10 +466,14 @@ local function BuildRequestsPage(parent)
     local yell = Button(page, "Yell", 50, function(self) ns.YellMenu(self) end)
     yell:SetPoint("RIGHT", sideBtn, "LEFT", -4, 0)
     Tooltip(yell, "Advert", "Posts your enchanting or portals and water advert in Trade or as a yell (text in Options, Messages). Macros: /svc trade ench, /svc trade port, /svc yell ench, /svc yell port")
+    ui.preset = Button(page, "Preset", 110, function(self) ns.Presets.Menu(self) end)
+    ui.preset:SetPoint("LEFT", ui.auto, "RIGHT", 6, 0)
+    Tooltip(ui.preset, "Presets", function() return ns.Presets.TIP end)
+    ns.OnChange(function() ui.preset:SetText(ns.Presets.Label()) end)
     ui.runes = Text(page, "GameFontHighlightSmall", "RIGHT")
     ui.runes:SetPoint("RIGHT", yell, "LEFT", -10, 0)
     ui.count = Text(page, "GameFontDisableSmall")
-    ui.count:SetPoint("LEFT", ui.auto, "RIGHT", 10, 0)
+    ui.count:SetPoint("LEFT", ui.preset, "RIGHT", 10, 0)
 
     page.rows = {}
     for i = 1, REQ_MAX do page.rows[i] = BuildRequestRow(page, i) end
@@ -1223,7 +1227,7 @@ end
 -- `fromChat`: opened by a new request. Goes to the Requests tab but never
 -- steals focus from a box you are typing in.
 -- Helpers the side list (Tracker.lua) shares.
-ns.UI = { RecipeLink = RecipeLink, WantsTrade = WantsTrade, LinkLabel = LinkLabel, Greet = Greet, Whisper = Whisper, Link = Link, HasLink = HasLink, Kick = Kick, Thank = Thank, ClassColor = ClassColor, Ago = Ago, STATUS_COLOR = STATUS_COLOR, Tooltip = Tooltip }
+ns.UI = { Ask = Ask, RecipeLink = RecipeLink, WantsTrade = WantsTrade, LinkLabel = LinkLabel, Greet = Greet, Whisper = Whisper, Link = Link, HasLink = HasLink, Kick = Kick, Thank = Thank, ClassColor = ClassColor, Ago = Ago, STATUS_COLOR = STATUS_COLOR, Tooltip = Tooltip }
 
 function ns.ShowPanel(fromChat)
     -- With the side list on, new requests show there instead of opening the big window.

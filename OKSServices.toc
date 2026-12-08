@@ -2,7 +2,7 @@
 ## Title: |cffffd100OKS|r Services
 ## Notes: One Knight Stands guild addon. Reads chat for players asking for your services (portals, food, water, enchants, tailoring), invites them and lists who asked for what.
 ## Author: Panos
-## Version: 0.5.9
+## Version: 0.6.0
 ## SavedVariables: OKSServicesDB
 ## IconTexture: Interface\Icons\Spell_Arcane_PortalStormwind
 ## AddonCompartmentFunc: OKSServices_OnCompartmentClick
@@ -12,6 +12,7 @@ Core.lua
 History.lua
 Sounds.lua
 Known.lua
+Presets.lua
 UI.lua
 Levels.lua
 Style.lua

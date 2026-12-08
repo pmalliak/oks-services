@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+- Presets: a Preset button next to Auto-inv/Manual (Requests tab and side list header). Set up the Services tab the way you want, then "Save current setup as..." and give it a name. Click a name to switch. A preset keeps which services and recipes are on, their Auto-invite and I travel switches, and the master auto-invite switch. A * after the name means you changed something since picking it ("Save changes" updates it). Rename and Delete are in the same menu. Macro: /svc preset Name.
+
 ## 0.5.9
 
 - Typos are read: a word of 6 or more letters that is one slip away from a key word (swapped, missing, extra or wrong letter) counts as that word. "WTB Darnasus protal", "lf portla to stormwnid", "LF crusadr" now match.

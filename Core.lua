@@ -62,6 +62,7 @@ local DEFAULTS = {
     },
     greet = "Hi!",
     greetOnJoin = false,     -- greet by itself when someone you invited joins
+    presets = {},            -- { name, data }: named Services setups (Presets.lua); activePreset = name
     ignored = {},            -- [name lowercase] = name: never listed from public chat (other enchanters, mages)
     menuOn = true,           -- answer "!enchants", "!mats", "!enchant" whispers (Menu.lua)
     menuHide = true,         -- keep the "!" whispers and their answers out of your chat
@@ -1136,6 +1137,16 @@ SlashCmdList.OKSSERVICES = function(msg)
         ns.Yell(msg:find("port") and "port" or "ench", where)
     elseif msg == "where" then
         ns.WhereReport()
+    elseif msg:match("^preset") then
+        -- /svc preset Name: switch to it. /svc preset: list them.
+        local who = strtrim(raw:match("^%s*%a+%s*(.-)%s*$") or "")
+        if who == "" then
+            local names = {}
+            for _, p in ipairs(ns.DB().presets) do names[#names + 1] = p.name end
+            ns.Print("Presets: %s", #names > 0 and table.concat(names, ", ") or "none yet")
+        else
+            ns.Presets.Apply(who)
+        end
     elseif msg:match("^ignore") or msg:match("^unignore") then
         -- /svc ignore Name, /svc unignore Name, /svc ignore (shows the list)
         local un, who = raw:match("^%s*(%a+)%s*(.-)%s*$")

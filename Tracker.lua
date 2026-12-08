@@ -304,6 +304,7 @@ local function Render()
     local db = ns.DB()
     local flag = not db.enabled and "  |cffff5555(off)|r" or ""
     frame.title:SetText(("Services  |cff9a9a9a(%d)|r%s"):format(#list, flag))
+    if frame.preset and ns.Presets then frame.preset:SetText(ns.Presets.Label()) end
     if frame.inv then
         frame.inv:SetText((db.clickInvite or not db.autoInvite) and "|cffff9933Manual|r" or "|cff66cc66Auto-inv|r")
     end
@@ -395,7 +396,9 @@ local function Build()
     local yell = S.IconButton(header, "Yell", function(self) ns.YellMenu(self) end,
         "Posts your enchanting or portals and water advert in Trade or as a yell (text in Options, Messages).", "Advert")
     yell:SetPoint("RIGHT", frame.inv, "LEFT", -6, 0)
-    frame.title:SetPoint("RIGHT", yell, "LEFT", -4, 0)
+    frame.preset = S.IconButton(header, "Preset", function(self) ns.Presets.Menu(self) end, ns.Presets and ns.Presets.TIP or "Named setups of the Services tab.", "Presets")
+    frame.preset:SetPoint("RIGHT", yell, "LEFT", -6, 0)
+    frame.title:SetPoint("RIGHT", frame.preset, "LEFT", -4, 0)
 
     frame.empty = Text(frame, "GameFontDisableSmall", "CENTER")
     frame.empty:SetPoint("TOPLEFT", 12, -HEADER_H - 20)
