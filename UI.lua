@@ -997,7 +997,13 @@ local function BuildOptionsPage(parent)
     Toggle(msg, "Greet automatically when they join (hides the Hi button)", function() return db.greetOnJoin end, function(v) db.greetOnJoin = v; ns.Changed() end)
     Toggle(msg, "Answer !enchants, !mats and !enchant whispers (your list, materials, orders)", function() return db.menuOn end, function(v) db.menuOn = v end)
     Toggle(msg, "Hide the ! browsing whispers and answers from my chat (orders still show)", function() return db.menuHide end, function(v) db.menuHide = v end)
-    Field(msg, "After an order", 300, function() return db.menuOrderMsg end, function(v) db.menuOrderMsg = v end, "Added to the \"Got it\" whisper when someone orders with !enchant.")
+    Toggle(msg, "Order answer offers my own materials", function() return db.menuOwnMats end, function(v) db.menuOwnMats = v end)
+    Field(msg, "Order answer", 300, function() return ns.Menu.OrderText() end, function(v)
+        v = strtrim(v or "")
+        local was = db.menuOrderText
+        db.menuOrderText = nil
+        if v ~= "" and v ~= ns.Menu.OrderText() then db.menuOrderText = v end
+    end, "The whisper someone gets after ordering with !enchant. {enchant} becomes the recipe link. Clear it to go back to the automatic text.")
     Toggle(msg, "/svc ad posts your advert in Trade (off: as a yell)", function() return db.advertTrade end, function(v) db.advertTrade = v end)
     Toggle(msg, "Greet in party chat (once they joined)", function() return db.greetParty end, function(v) db.greetParty = v end)
     Field(msg, "Advert: enchanting", 300, function() return db.yellEnch end, function(v) db.yellEnch = v end, "Advert button, Enchanting. Macros: /svc trade ench, /svc yell ench")

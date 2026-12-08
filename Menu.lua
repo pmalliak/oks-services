@@ -109,7 +109,26 @@ local function Named(e)
     return link or e.label
 end
 
-local function Short(e) return (e.label:gsub("^.- %- ", "")) end
+-- "Greater Agility +7": the number for plain stat enchants, when the game gives it.
+local function Short(e)
+    local name = e.label:gsub("^.- %- ", "")
+    if e.amount and e.effect then
+        for t in pairs(e.effect) do
+            if ns.Match.IsStat(t) then return ("%s +%d"):format(name, e.amount) end
+        end
+    end
+    return name
+end
+
+-- The whisper someone gets when they order. Your own text (Options, Messages)
+-- or the automatic one, which offers your materials or not.
+function Menu.OrderText()
+    local db = ns.DB()
+    local own = db.menuOrderText
+    if own and strtrim(own) ~= "" then return own end
+    return db.menuOwnMats and "Order: {enchant}. Bring the materials, or tell me if you want me to use mine."
+        or "Order: {enchant}. Please bring the materials."
+end
 
 -- The slot a customer named ("boots", "wrist", "2h"), from their words.
 local function SlotIn(line, by)
@@ -245,6 +264,8 @@ function Menu.Handle(text, sender, guid)
 
     -- !enchant boots 2: on the list, like any request (auto-invite as usual).
     ns.Order(sender, guid, text, e)
-    Reply(sender, ("Got it: %s. %s"):format(Named(e), db.menuOrderMsg or ""), true)
+    local text = Menu.OrderText()
+    if not text:find("{enchant}", 1, true) then text = "{enchant}: " .. text end
+    Reply(sender, (text:gsub("{enchant}", (Named(e):gsub("%%", "%%%%")))), true)
     return true
 end

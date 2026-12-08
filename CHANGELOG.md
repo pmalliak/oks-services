@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.3
+
+- Whisper menu: the order answer starts with "Order:" and is fully editable (Options, Messages, "Order answer"; {enchant} is the recipe link). A switch chooses whether the automatic text offers your own materials.
+- Slot lists show the number for stat enchants: "1 Greater Agility +7, 2 Spirit +5".
+
 ## 0.5.2
 
 - Whisper menu: option (on by default, Options, Messages) to keep the browsing out of your chat: the !enchants and !mats whispers and their answers are hidden. The order (!enchant ...) and its "Got it" answer still show.

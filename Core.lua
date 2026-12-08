@@ -64,7 +64,8 @@ local DEFAULTS = {
     greetOnJoin = false,     -- greet by itself when someone you invited joins
     menuOn = true,           -- answer "!enchants", "!mats", "!enchant" whispers (Menu.lua)
     menuHide = true,         -- keep the "!" whispers and their answers out of your chat
-    menuOrderMsg = "Bring the materials, or tell me if you want me to use mine.",
+    menuOwnMats = true,      -- the order answer offers your own materials
+    -- menuOrderText: your own order answer ({enchant} = the link); nil = automatic
     advertTrade = true,      -- adverts (Yell button) go to the Trade channel; false = /yell
     greetParty = false,      -- Hi button: party chat instead of a whisper once they are in your group
     yellEnch = "Enchanter here! All free, tips welcome. Whisper me what you need.",

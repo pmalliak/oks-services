@@ -470,6 +470,9 @@ end
 M.NamesEnchant = NamesEnchant
 function M.IsNamedEnchant(w) return NAMED_ENCHANTS[(w or ""):lower()] == true end
 
+-- A plain stat (agility, stamina, spell power...): its enchants give a number.
+function M.IsStat(t) return NEEDS_SLOT[t] == true end
+
 function M.IsSlot(t)
     for _, s in ipairs(ALL_SLOTS) do if s == t then return true end end
     return false
