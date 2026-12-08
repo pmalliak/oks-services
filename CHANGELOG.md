@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.4
+
+- Options: the whisper menu has its own "Whisper menu" section (on/off, hide from chat, order answer).
+- The command words can be changed there: list, materials and order each take one or more words, split with commas. The first word is the one shown in the hints people get.
+
 ## 0.5.3
 
 - Whisper menu: the order answer starts with "Order:" and is fully editable (Options, Messages, "Order answer"; {enchant} is the recipe link). A switch chooses whether the automatic text offers your own materials.

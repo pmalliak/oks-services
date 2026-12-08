@@ -19,11 +19,35 @@ local function Send(to, text, show)
     pcall(send, text, "WHISPER", nil, to)
 end
 
-local function IsCommand(text)
-    local cmd = text:match("^!(%a+)")
-    cmd = cmd and cmd:lower()
-    return cmd == "enchants" or cmd == "enchant" or cmd == "ench" or cmd == "enchanting" or cmd == "list"
-        or cmd == "mats" or cmd == "mat" or cmd == "price" or cmd == "cost" or cmd == "order" or cmd == "request"
+-- The command words (Options, Whisper menu): each setting is a comma list,
+-- the first word is the one shown in the hints. "!" is optional when typing them.
+local CMD_DEFAULT = { list = "enchants, ench, list", mats = "mats, price, cost", order = "enchant, order" }
+local CMD_KEY = { list = "menuCmdList", mats = "menuCmdMats", order = "menuCmdOrder" }
+local function Words(kind)
+    local db = ns.DB()
+    local text = db and db[CMD_KEY[kind]]
+    if type(text) ~= "string" or not text:find("%w") then text = CMD_DEFAULT[kind] end
+    local out = {}
+    for w in text:lower():gmatch("[%w_]+") do out[#out + 1] = w end
+    return out
+end
+local function Cmd(kind) return "!" .. Words(kind)[1] end
+function Menu.CommandText(kind) return table.concat(Words(kind), ", ") end
+Menu.CMD_KEY = CMD_KEY
+
+-- "list", "mats" or "order" for a command word. The order word wins when a word is in two lists.
+local function Kind(cmd)
+    for _, kind in ipairs({ "order", "mats", "list" }) do
+        for _, w in ipairs(Words(kind)) do
+            if w == cmd then return kind end
+        end
+    end
+end
+
+local function Parse(text)
+    local cmd, args = text:match("^!([%w_]+)%s*(.-)%s*$")
+    if not cmd then return nil end
+    return Kind(cmd:lower()), args:lower()
 end
 
 -- Keep the menu traffic out of your chat windows (Options, Messages): the "!"
@@ -32,10 +56,10 @@ local function Clean(v) return type(v) == "string" and not (issecretvalue and is
 local function HideIn(_, _, text)
     local db = ns.DB()
     -- The order itself ("!enchant boots 2") stays visible, with its "Got it" answer.
-    if db and db.menuOn and db.menuHide and Clean(text) and IsCommand(text) then
-        local cmd, args = text:match("^!(%a+)%s*(.-)%s*$")
-        cmd = cmd:lower()
-        if (cmd == "enchant" or cmd == "order" or cmd == "request") and args ~= "" then return false end
+    if db and db.menuOn and db.menuHide and Clean(text) then
+        local kind, args = Parse(text)
+        if not kind then return false end
+        if kind == "order" and args ~= "" then return false end
         return true
     end
     return false
@@ -209,19 +233,16 @@ function Menu.Mats(e)
     return table.concat(parts, ", "), (complete and total > 0) and total or nil
 end
 
-local HELP = "Whisper !enchants for my list, !enchants boots for one slot."
+local function Help() return ("Whisper %s for my list, %s boots for one slot."):format(Cmd("list"), Cmd("list")) end
 
 -- A whisper that starts with "!": true when it was one of ours.
 function Menu.Handle(text, sender, guid)
     local db = ns.DB()
     if not db.menuOn then return false end
-    local cmd, args = text:match("^!(%a+)%s*(.-)%s*$")
-    if not cmd then return false end
-    cmd, args = cmd:lower(), args:lower()
-    local list = cmd == "enchants" or cmd == "enchant" or cmd == "ench" or cmd == "enchanting" or cmd == "list"
-    local mats = cmd == "mats" or cmd == "mat" or cmd == "price" or cmd == "cost"
-    local order = (cmd == "enchant" or cmd == "order" or cmd == "request") and args ~= ""
-    if not (list or mats or order) then return false end
+    local kind, args = Parse(text)
+    if not kind then return false end
+    local mats = kind == "mats"
+    local order = kind == "order" and args ~= ""
     if not Allowed(sender:lower()) then return true end
 
     local slots, by = Slots()
@@ -232,10 +253,10 @@ function Menu.Handle(text, sender, guid)
         local parts = {}
         for _, s in ipairs(slots) do parts[#parts + 1] = ("%s (%d)"):format(s.name, #s.list) end
         Reply(sender, "My enchants: " .. table.concat(parts, ", "))
-        Reply(sender, "Pick a slot, e.g. !enchants " .. slots[1].name:lower():gsub("%s.*", ""))
+        Reply(sender, ("Pick a slot, e.g. %s "):format(Cmd("list")) .. slots[1].name:lower():gsub("%s.*", ""))
         return true
     end
-    if args == "" then Reply(sender, "Which one? e.g. !mats boots 1. " .. HELP) return true end
+    if args == "" then Reply(sender, ("Which one? e.g. %s boots 1. "):format(Cmd("mats")) .. Help()) return true end
 
     local e, slot, n = Pick(args, by)
 
@@ -245,20 +266,20 @@ function Menu.Handle(text, sender, guid)
         for i, x in ipairs(slot.list) do parts[#parts + 1] = ("%d %s"):format(i, Short(x)) end
         local word = slot.name:lower():gsub("%s.*", "")
         Reply(sender, slot.name .. ": " .. table.concat(parts, ", "))
-        Reply(sender, ("Mats and cost: !mats %s 1   To order: !enchant %s 1"):format(word, word))
+        Reply(sender, ("Mats and cost: %s %s 1   To order: %s %s 1"):format(Cmd("mats"), word, Cmd("order"), word))
         return true
     end
-    if not e then Reply(sender, "I did not find that one. " .. HELP) return true end
+    if not e then Reply(sender, "I did not find that one. " .. Help()) return true end
 
     local word = slot.name:lower():gsub("%s.*", "")
-    if mats or (cmd ~= "enchant" and not order) then
+    if mats or not order then
         local line, total = Menu.Mats(e)
         if not line then
             Reply(sender, Named(e) .. ": I do not have the materials list at hand, ask me.")
         else
             Reply(sender, ("%s: %s%s"):format(Named(e), line, total and ("  (about " .. Gold(total) .. " at the auction house)") or ""))
         end
-        Reply(sender, ("To order: !enchant %s %d"):format(word, n))
+        Reply(sender, ("To order: %s %s %d"):format(Cmd("order"), word, n))
         return true
     end
 

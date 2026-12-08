@@ -995,15 +995,6 @@ local function BuildOptionsPage(parent)
     Field(msg, "Quick replies", 300, function() return db.quickReplies end, function(v) db.quickReplies = v end, "Lines in the Whisper menu, split with ; (semicolon).")
     Field(msg, "Greet", 230, function() return db.greet end, function(v) db.greet = v end, "Sent by the Hi button.")
     Toggle(msg, "Greet automatically when they join (hides the Hi button)", function() return db.greetOnJoin end, function(v) db.greetOnJoin = v; ns.Changed() end)
-    Toggle(msg, "Answer !enchants, !mats and !enchant whispers (your list, materials, orders)", function() return db.menuOn end, function(v) db.menuOn = v end)
-    Toggle(msg, "Hide the ! browsing whispers and answers from my chat (orders still show)", function() return db.menuHide end, function(v) db.menuHide = v end)
-    Toggle(msg, "Order answer offers my own materials", function() return db.menuOwnMats end, function(v) db.menuOwnMats = v end)
-    Field(msg, "Order answer", 300, function() return ns.Menu.OrderText() end, function(v)
-        v = strtrim(v or "")
-        local was = db.menuOrderText
-        db.menuOrderText = nil
-        if v ~= "" and v ~= ns.Menu.OrderText() then db.menuOrderText = v end
-    end, "The whisper someone gets after ordering with !enchant. {enchant} becomes the recipe link. Clear it to go back to the automatic text.")
     Toggle(msg, "/svc ad posts your advert in Trade (off: as a yell)", function() return db.advertTrade end, function(v) db.advertTrade = v end)
     Toggle(msg, "Greet in party chat (once they joined)", function() return db.greetParty end, function(v) db.greetParty = v end)
     Field(msg, "Advert: enchanting", 300, function() return db.yellEnch end, function(v) db.yellEnch = v end, "Advert button, Enchanting. Macros: /svc trade ench, /svc yell ench")
@@ -1026,6 +1017,27 @@ local function BuildOptionsPage(parent)
         "Used for your own services, and for any service above left empty.")
 
     -- 5. Look -----------------------------------------------------------------
+    local menu = Section("Whisper menu")
+    Note(menu, "People whisper you a command and get an answer: your enchants by slot, the materials with an auction house estimate, and a way to order. Each command can have several words, split with commas; the first is the one shown in the hints.")
+    Toggle(menu, "Answer the commands below", function() return db.menuOn end, function(v) db.menuOn = v end)
+    Toggle(menu, "Hide the browsing whispers and answers from my chat (orders still show)", function() return db.menuHide end, function(v) db.menuHide = v end)
+    for _, c in ipairs({ { "list", "List command", "Lists your slots, or one slot: !enchants, !enchants boots" },
+                         { "mats", "Materials command", "Materials and cost of one enchant: !mats boots 1" },
+                         { "order", "Order command", "Orders one: !enchant boots 1. It goes on your list." } }) do
+        local kind, key = c[1], ns.Menu.CMD_KEY[c[1]]
+        Field(menu, c[2], 230, function() return ns.Menu.CommandText(kind) end, function(v)
+            v = strtrim((v or ""):gsub("!", ""))
+            db[key] = nil
+            if v ~= "" and v:lower() ~= ns.Menu.CommandText(kind) then db[key] = v:lower() end
+        end, c[3] .. "\n\nWords without the \"!\", split with commas. Clear it to go back to the usual words.")
+    end
+    Toggle(menu, "Order answer offers my own materials", function() return db.menuOwnMats end, function(v) db.menuOwnMats = v end)
+    Field(menu, "Order answer", 300, function() return ns.Menu.OrderText() end, function(v)
+        v = strtrim(v or "")
+        db.menuOrderText = nil
+        if v ~= "" and v ~= ns.Menu.OrderText() then db.menuOrderText = v end
+    end, "The whisper someone gets after ordering. {enchant} becomes the recipe link. Clear it to go back to the automatic text.")
+
     local look = Section("Side list & button")
     Toggle(look, "Use the side list (like the quest tracker)", function() return db.layout == "side" end, function(v)
         db.layout = v and "side" or "window"
