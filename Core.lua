@@ -860,14 +860,14 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
     -- A whisper from someone already in the list is their answer ("IF",
     -- "bracer stamina"): read it with what they asked for in mind and add it
     -- to their request, so the Link button is ready.
-    if req and source == "WHISPER" then
+    if req and source == "WHISPER" and not forced then
         local context = ""
         for _, f in ipairs(req.found) do
             if f.group == "portal" then context = context .. "port " end
             if f.group == "enchAny" or f.group == "enchanting" then context = context .. "enchant " end
             if f.group == "tailorAny" or f.group == "tailoring" then context = context .. "tailor " end
         end
-        local more = forced or ns.Match.Find(ns.Match.Read(context .. text), services)
+        local more = ns.Match.Find(ns.Match.Read(context .. text), services)
         ns.FollowUp(req, more, text)
         return
     end
@@ -897,7 +897,8 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
         if not hereOnly and ns.History then pcall(ns.History.Missed, name, text, line) end
         return
     end
-    if not req and IsMuted(key, text, found) then return end
+    -- An order (!enchant ...) always lands, even right after you removed their card.
+    if not req and not forced and IsMuted(key, text, found) then return end
 
     local isNew = not req
     local sure = source == "WHISPER" or ns.Match.SureAsk(line)

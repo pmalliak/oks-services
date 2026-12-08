@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.6
+
+- An order (!enchant ...) always lands on your list: no longer dropped for the 5 minutes after you removed that player's card, and an order from someone already listed moves their card to the top.
+
 ## 0.5.5
 
 - Options: long notes get the room they need, so the Whisper menu note no longer runs into the first switch.
