@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.5
+
+- Options: long notes get the room they need, so the Whisper menu note no longer runs into the first switch.
+
 ## 0.5.4
 
 - Options: the whisper menu has its own "Whisper menu" section (on/off, hide from chat, order answer).

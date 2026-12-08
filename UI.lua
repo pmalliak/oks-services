@@ -915,7 +915,8 @@ local function BuildOptionsPage(parent)
         n:SetWidth(400)
         n:SetWordWrap(true)
         n:SetText(text)
-        sec.y = sec.y - 30
+        -- Room for however many lines the text wraps to (about 70 letters a line).
+        sec.y = sec.y - math.max(30, 12 + 11 * math.ceil(#text / 70))
         return n
     end
     local function Sub(sec, text)
@@ -1018,7 +1019,7 @@ local function BuildOptionsPage(parent)
 
     -- 5. Look -----------------------------------------------------------------
     local menu = Section("Whisper menu")
-    Note(menu, "People whisper you a command and get an answer: your enchants by slot, the materials with an auction house estimate, and a way to order. Each command can have several words, split with commas; the first is the one shown in the hints.")
+    Note(menu, "People whisper you a command and get an answer: your enchants by slot, materials with an auction house estimate, and a way to order. A command can have several words, split with commas; the first is shown in the hints.")
     Toggle(menu, "Answer the commands below", function() return db.menuOn end, function(v) db.menuOn = v end)
     Toggle(menu, "Hide the browsing whispers and answers from my chat (orders still show)", function() return db.menuHide end, function(v) db.menuHide = v end)
     for _, c in ipairs({ { "list", "List command", "Lists your slots, or one slot: !enchants, !enchants boots" },
