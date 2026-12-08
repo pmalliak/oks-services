@@ -117,6 +117,44 @@ function M.SetCities(list)
     end
 end
 
+-- Typos -------------------------------------------------------------------
+-- A word of 6+ letters that is one slip away from a key word (a letter swapped
+-- with its neighbour, missing, extra or wrong) reads as that word: "protal",
+-- "darnasuss", "enchnater", "crusadr". The first letter must be right.
+local FUZZY = {}
+for w in ([[portal portals teleport enchant enchanter enchanting enchants tailor tailoring
+    stormwind ironforge darnassus orgrimmar undercity thunderbluff silvermoon shattrath dalaran theramore exodar
+    crusader agility stamina strength intellect spirit spellpower healing necklace bracer bracers
+    weapon gloves shield shoulder]]):gmatch("%S+") do FUZZY[#FUZZY + 1] = w end
+
+local function OneSlip(a, b)
+    local la, lb = #a, #b
+    if math.abs(la - lb) > 1 then return false end
+    local i = 1
+    while i <= la and i <= lb and a:byte(i) == b:byte(i) do i = i + 1 end
+    if la == lb then
+        -- one wrong letter, or two neighbours swapped
+        if a:sub(i + 1) == b:sub(i + 1) then return true end
+        return a:byte(i) == b:byte(i + 1) and a:byte(i + 1) == b:byte(i) and a:sub(i + 2) == b:sub(i + 2)
+    end
+    if la > lb then a, b = b, a end
+    return a:sub(i) == b:sub(i + 1)   -- one letter missing
+end
+
+local fuzzyCache = {}
+local function Unslip(w)
+    if #w < 6 or w:find("%d") then return w end
+    local hit = fuzzyCache[w]
+    if hit == nil then
+        hit = false
+        for _, target in ipairs(FUZZY) do
+            if target:byte(1) == w:byte(1) and target ~= w and OneSlip(w, target) then hit = target break end
+        end
+        fuzzyCache[w] = hit
+    end
+    return hit or w
+end
+
 -- Reading a line ----------------------------------------------------------
 
 -- Turns a chat line into plain lowercased words, and collects the item and
@@ -141,6 +179,7 @@ function M.Read(text)
     for w in low:gmatch("[%w']+") do
         w = w:gsub("'", "")
         if w ~= "" then
+            if not CANON[w] and not cityByWord[w] then w = Unslip(w) end
             words[#words + 1] = w
             canon[#canon + 1] = CANON[w] or w
         end

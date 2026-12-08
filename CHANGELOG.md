@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.9
+
+- Typos are read: a word of 6 or more letters that is one slip away from a key word (swapped, missing, extra or wrong letter) counts as that word. "WTB Darnasus protal", "lf portla to stormwnid", "LF crusadr" now match.
+
 ## 0.5.8
 
 - Ignore list: right-click (or shift-click) the x on a card to ignore that player. Their chat lines are never listed again; a whisper to you still counts. See or edit the list in Options, Invites, "Ignored players", or use /svc ignore Name, /svc unignore Name, /svc ignore.
