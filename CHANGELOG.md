@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.8
+
+- Ignore list: right-click (or shift-click) the x on a card to ignore that player. Their chat lines are never listed again; a whisper to you still counts. See or edit the list in Options, Invites, "Ignored players", or use /svc ignore Name, /svc unignore Name, /svc ignore.
+
 ## 0.5.7
 
 - Enchanter adverts are skipped: a line that links a whole profession ("[Enchanting] ..."), says "get enchanted", or lists a menu of enchants with no slot ("Crusader, Agility, Fiery, Spellpower, Healing, etc").

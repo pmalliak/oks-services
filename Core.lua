@@ -62,6 +62,7 @@ local DEFAULTS = {
     },
     greet = "Hi!",
     greetOnJoin = false,     -- greet by itself when someone you invited joins
+    ignored = {},            -- [name lowercase] = name: never listed from public chat (other enchanters, mages)
     menuOn = true,           -- answer "!enchants", "!mats", "!enchant" whispers (Menu.lua)
     menuHide = true,         -- keep the "!" whispers and their answers out of your chat
     menuOwnMats = true,      -- the order answer offers your own materials
@@ -399,6 +400,42 @@ function ns.RemoveRequest(req)
         muted[req.key] = { till = time() + mins * 60, text = PlainText(req.firstText or req.text), ids = IdSet(req.found) }
     end
     ns.Changed()
+end
+
+-- Ignore list: players whose public chat lines are never listed (other
+-- enchanters and mages advertising). Their whispers to you still count.
+function ns.Ignore(name)
+    name = strtrim(name or ""):gsub("%-.*$", "")
+    if name == "" then return end
+    local db = ns.DB()
+    db.ignored[name:lower()] = name
+    local req = byKey[name:lower()]
+    if req then
+        for i, r in ipairs(ns.requests) do
+            if r == req then table.remove(ns.requests, i) break end
+        end
+        byKey[req.key] = nil
+    end
+    ns.Print("%s is ignored: their chat lines will not be listed. Undo: /svc unignore %s", name, name)
+    ns.Changed()
+end
+
+function ns.Unignore(name)
+    name = strtrim(name or ""):gsub("%-.*$", "")
+    local db = ns.DB()
+    if db.ignored[name:lower()] then
+        db.ignored[name:lower()] = nil
+        ns.Print("%s is no longer ignored.", name)
+    else
+        ns.Print("%s was not on the ignore list.", name)
+    end
+    ns.Changed()
+end
+
+-- The x button: click removes the card, right-click or shift-click also ignores the player.
+function ns.RemoveClick(req, button)
+    if button == "RightButton" or (IsShiftKeyDown and IsShiftKeyDown()) then return ns.Ignore(req.name) end
+    ns.RemoveRequest(req)
 end
 
 local function IsMuted(key, text, found)
@@ -852,6 +889,7 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
         if not ok or handled then return end
     end
     if not forced and not ns.SourceOn(source, channel) then return end
+    if source ~= "WHISPER" and db.ignored and db.ignored[name:lower()] then return end
 
     local services = ns.Services()
     local key = name:lower()
@@ -1069,6 +1107,7 @@ end
 SLASH_OKSSERVICES1 = "/svc"
 SLASH_OKSSERVICES2 = "/oksservices"
 SlashCmdList.OKSSERVICES = function(msg)
+    local raw = msg or ""
     msg = strtrim((msg or ""):lower())
     if msg == "on" or msg == "off" then
         ns.DB().enabled = msg == "on"
@@ -1097,6 +1136,15 @@ SlashCmdList.OKSSERVICES = function(msg)
         ns.Yell(msg:find("port") and "port" or "ench", where)
     elseif msg == "where" then
         ns.WhereReport()
+    elseif msg:match("^ignore") or msg:match("^unignore") then
+        -- /svc ignore Name, /svc unignore Name, /svc ignore (shows the list)
+        local un, who = raw:match("^%s*(%a+)%s*(.-)%s*$")
+        if who == "" then
+            local names = {}
+            for _, n in pairs(ns.DB().ignored) do names[#names + 1] = n end
+            table.sort(names)
+            ns.Print("Ignored: %s", #names > 0 and table.concat(names, ", ") or "nobody")
+        elseif un:lower() == "unignore" then ns.Unignore(who) else ns.Ignore(who) end
     elseif msg:match("^recipes") then
         -- /svc recipes [word]: every saved recipe (with the word), and why one is hidden.
         local want = strtrim(msg:sub(8))

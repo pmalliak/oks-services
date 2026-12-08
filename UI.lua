@@ -364,7 +364,9 @@ local function BuildRequestRow(page, i)
     row.meta:SetPoint("TOPRIGHT", row, "TOPRIGHT", -6, -25)
     row.meta:SetWidth(100)
 
-    row.remove = Button(row, "X", 24, function() if row.req then ns.RemoveRequest(row.req) end end)
+    row.remove = Button(row, "X", 24, function(_, button) if row.req then ns.RemoveClick(row.req, button) end end)
+    row.remove:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    Tooltip(row.remove, "Remove", "Click: remove this request.\nRight-click or shift-click: also ignore this player, so their chat lines are never listed again (other enchanters, mages). Undo with /svc unignore Name or in Options.")
     row.remove:SetPoint("RIGHT", row, "RIGHT", -110, 0)
     row.kick = Button(row, "Kick", 42, function() if row.req then Kick(row.req) end end)
     row.kick:SetPoint("RIGHT", row.remove, "LEFT", -2, 0)
@@ -988,6 +990,19 @@ local function BuildOptionsPage(parent)
     Opt(inv, "autoJoin", "Ask to join when they are already in a group", "Only when you are not in a group yourself and the invite was automatic. Their leader accepts.")
     Opt(inv, "wrongCityKick", "Kick if they join from another zone", "Only while you are in a city. Checked a moment after they join; if the game cannot tell where they are, they stay.")
     Field(inv, "Wrong city whisper", 230, function() return db.wrongCityMsg end, function(v) db.wrongCityMsg = v end, "Sent when someone is kicked for being elsewhere. Empty = no whisper. {city} = the city you are in, {name} = their name.")
+    Field(inv, "Ignored players", 300, function()
+        local names = {}
+        for _, n in pairs(db.ignored) do names[#names + 1] = n end
+        table.sort(names)
+        return table.concat(names, ", ")
+    end, function(v)
+        local t = {}
+        for n in (v or ""):gmatch("[^,;]+") do
+            n = strtrim(n)
+            if n ~= "" then t[n:lower()] = n end
+        end
+        db.ignored = t
+    end, "Players whose chat lines are never listed (other enchanters, mages). Their whispers to you still count. Add one with a right-click on a card's x, or type names here, split with commas.")
     Note(inv, "Per service: Services tab, Auto-invite switch on each row.")
 
     -- 4. Messages -------------------------------------------------------------
