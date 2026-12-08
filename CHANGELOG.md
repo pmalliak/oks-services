@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+
+- Whisper menu: option (on by default, Options, Messages) to keep the browsing out of your chat: the !enchants and !mats whispers and their answers are hidden. The order (!enchant ...) and its "Got it" answer still show.
+
 ## 0.5.1
 
 - Whisper menu: the !mats answer and the "Got it" order whisper start with the clickable recipe link, followed by the materials and cost as text.

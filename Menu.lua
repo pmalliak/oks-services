@@ -9,13 +9,53 @@ local ADDON, ns = ...
 local Menu = {}
 ns.Menu = Menu
 
-local function Send(to, text)
+-- Answers we sent, so the chat filter below can hide their "To [name]:" lines.
+local sentTexts = {}
+
+local function Send(to, text, show)
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-    if send then pcall(send, text, "WHISPER", nil, to) end
+    if not send then return end
+    if not show then sentTexts[text] = (GetTime and GetTime() or 0) end
+    pcall(send, text, "WHISPER", nil, to)
 end
 
+local function IsCommand(text)
+    local cmd = text:match("^!(%a+)")
+    cmd = cmd and cmd:lower()
+    return cmd == "enchants" or cmd == "enchant" or cmd == "ench" or cmd == "enchanting" or cmd == "list"
+        or cmd == "mats" or cmd == "mat" or cmd == "price" or cmd == "cost" or cmd == "order" or cmd == "request"
+end
+
+-- Keep the menu traffic out of your chat windows (Options, Messages): the "!"
+-- whispers people send and the answers that go back. Orders show on your list.
+local function Clean(v) return type(v) == "string" and not (issecretvalue and issecretvalue(v)) end
+local function HideIn(_, _, text)
+    local db = ns.DB()
+    -- The order itself ("!enchant boots 2") stays visible, with its "Got it" answer.
+    if db and db.menuOn and db.menuHide and Clean(text) and IsCommand(text) then
+        local cmd, args = text:match("^!(%a+)%s*(.-)%s*$")
+        cmd = cmd:lower()
+        if (cmd == "enchant" or cmd == "order" or cmd == "request") and args ~= "" then return false end
+        return true
+    end
+    return false
+end
+local function HideOut(_, _, text)
+    local db = ns.DB()
+    if not (db and db.menuHide and Clean(text)) then return false end
+    local at = sentTexts[text]
+    if at and (GetTime and GetTime() or 0) - at < 30 then return true end
+    return false
+end
+local addFilter = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
+if addFilter then
+    pcall(addFilter, "CHAT_MSG_WHISPER", HideIn)
+    pcall(addFilter, "CHAT_MSG_WHISPER_INFORM", HideOut)
+end
+Menu.HideIn, Menu.HideOut = HideIn, HideOut
+
 -- Long answers are cut at ", " into whispers of at most 250 characters (4 at most).
-local function Reply(to, text)
+local function Reply(to, text, show)
     local sent = 0
     while #text > 0 and sent < 4 do
         local part = text
@@ -28,7 +68,7 @@ local function Reply(to, text)
         else
             text = ""
         end
-        Send(to, part)
+        Send(to, part, show)
         sent = sent + 1
     end
 end
@@ -205,6 +245,6 @@ function Menu.Handle(text, sender, guid)
 
     -- !enchant boots 2: on the list, like any request (auto-invite as usual).
     ns.Order(sender, guid, text, e)
-    Reply(sender, ("Got it: %s. %s"):format(Named(e), db.menuOrderMsg or ""))
+    Reply(sender, ("Got it: %s. %s"):format(Named(e), db.menuOrderMsg or ""), true)
     return true
 end

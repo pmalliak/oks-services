@@ -63,6 +63,7 @@ local DEFAULTS = {
     greet = "Hi!",
     greetOnJoin = false,     -- greet by itself when someone you invited joins
     menuOn = true,           -- answer "!enchants", "!mats", "!enchant" whispers (Menu.lua)
+    menuHide = true,         -- keep the "!" whispers and their answers out of your chat
     menuOrderMsg = "Bring the materials, or tell me if you want me to use mine.",
     advertTrade = true,      -- adverts (Yell button) go to the Trade channel; false = /yell
     greetParty = false,      -- Hi button: party chat instead of a whisper once they are in your group
