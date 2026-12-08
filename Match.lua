@@ -160,6 +160,8 @@ function M.Read(text)
         raw = text, plain = plain, low = " " .. table.concat(words, " ") .. " ",
         words = words, canon = canon, set = set, items = items, spells = spells,
         question = plain:find("?", 1, true) ~= nil,
+        -- A link to a whole profession ("[Enchanting]"): what a seller posts.
+        profLink = text:find("|Htrade:", 1, true) ~= nil,
     }
 end
 
@@ -374,8 +376,29 @@ local function OfferAd(line)
 end
 M.OfferAd = OfferAd
 
+-- An enchanter's advert: links their profession, or lists a menu of enchants
+-- ("Crusader, Agility, Fiery, Spellpower, Healing, etc... choose"). A buyer
+-- names one or two, usually with a slot.
+local function EnchantAd(line)
+    if line.profLink then return true end
+    if line.low:find(" get enchanted ", 1, true) then return true end
+    -- Someone naming slots ("stats chest, agi boots, str bracer") is shopping.
+    for _, slot in ipairs(ALL_SLOTS) do if line.set[slot] then return false end end
+    local n, seen = 0, {}
+    for i, w in ipairs(line.words) do
+        local c = line.canon[i]
+        if (M.IsNamedEnchant(w) or NEEDS_SLOT[c]) and not seen[c] then
+            seen[c] = true
+            n = n + 1
+        end
+    end
+    if n >= 4 then return true end
+    return n >= 3 and (line.set.etc or line.set.choose or not M.SureAsk(line)) and true or false
+end
+M.EnchantAd = EnchantAd
+
 function M.Ignored(line)
-    return HasWordOrPhrase(line, ignoreWords) ~= nil or GroupAd(line) or MenuAd(line) or OfferAd(line)
+    return HasWordOrPhrase(line, ignoreWords) ~= nil or GroupAd(line) or MenuAd(line) or OfferAd(line) or EnchantAd(line)
 end
 
 -- A clear ask: "LF", "need", "WTB", "looking for", "can someone"... or a

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.7
+
+- Enchanter adverts are skipped: a line that links a whole profession ("[Enchanting] ..."), says "get enchanted", or lists a menu of enchants with no slot ("Crusader, Agility, Fiery, Spellpower, Healing, etc").
+
 ## 0.5.6
 
 - An order (!enchant ...) always lands on your list: no longer dropped for the 5 minutes after you removed that player's card, and an order from someone already listed moves their card to the top.
