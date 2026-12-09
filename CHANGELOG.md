@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.6
+
+- A rank word asks for that exact rank: "LF bracer lesser heal power" no longer matches your Bracer - Healing Power, and "LF cloak lesser agility" no longer matches Cloak - Greater Agility. With no rank word ("LF bracer healing power"), any rank you have still matches.
+
 ## 0.7.5
 
 - A linked piece of gear names its slot: "Anyone who can enchant [Darkmantle Cap] +8 agi?" is read as a head enchant, so it is not listed when you have no recipe for that slot (enchanters have no head enchants).
