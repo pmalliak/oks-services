@@ -23,12 +23,32 @@ local function MinimapSpot(angle)
         local m = math.max(math.abs(cx), math.abs(cy))
         return cx / m * w, cy / m * h
     end
-    return cx * (w + 5), cy * (h + 5)
+    return cx * (w + 10), cy * (h + 10)
+end
+
+-- On the minimap: the round look other addons' minimap buttons have (small
+-- icon in the gold ring, 31 px). Floating: the flat square look.
+local function SetLook(round)
+    button.sq:SetShown(not round)
+    button.sqHl:SetShown(not round)
+    button.round:SetShown(round)
+    button.roundHl:SetShown(round)
+    if round then
+        button:SetSize(31, 31)
+        button.count:ClearAllPoints()
+        button.count:SetPoint("BOTTOMRIGHT", -3, 4)
+    else
+        local size = ns.DB().buttonSize or 24
+        button:SetSize(size, size)
+        button.count:ClearAllPoints()
+        button.count:SetPoint("BOTTOMRIGHT", -1, 1)
+    end
 end
 
 local function Place()
     local db = ns.DB()
     button:ClearAllPoints()
+    if button.sq then SetLook(db.buttonOnMinimap and Minimap and true or false) end
     if db.buttonOnMinimap and Minimap then
         button:SetParent(Minimap)
         button:SetFrameStrata("MEDIUM")
@@ -75,7 +95,7 @@ end
 function ns.BuildMinimap()
     if button then return end
     local db = ns.DB()
-    button = CreateFrame("Button", "OKSServicesButton", UIParent, ns.Style.TEMPLATE)
+    button = CreateFrame("Button", "OKSServicesButton", UIParent)
     local size = db.buttonSize or 24
     button:SetSize(size, size)
     button:SetFrameStrata("MEDIUM")
@@ -83,27 +103,64 @@ function ns.BuildMinimap()
     button:SetMovable(true)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     button:RegisterForDrag("LeftButton")
-    Place()
+    local ICON = "Interface\\Icons\\Spell_Arcane_PortalStormwind"
 
-    -- Flat square icon with a 1 pixel black border, like EllesmereUI and ElvUI buttons.
-    ns.Style.Flat(button, 0, 0, 0, 1)
-    ns.Style.Shadow(button, 4, 0.7)
-    local icon = button:CreateTexture(nil, "ARTWORK")
+    -- Floating: flat square icon with a 1 pixel black border, like EllesmereUI and ElvUI buttons.
+    local sq = CreateFrame("Frame", nil, button, ns.Style.TEMPLATE)
+    sq:SetAllPoints()
+    ns.Style.Flat(sq, 0, 0, 0, 1)
+    ns.Style.Shadow(sq, 4, 0.7)
+    local icon = sq:CreateTexture(nil, "ARTWORK")
     icon:SetPoint("TOPLEFT", 1, -1)
     icon:SetPoint("BOTTOMRIGHT", -1, 1)
-    icon:SetTexture("Interface\\Icons\\Spell_Arcane_PortalStormwind")
+    icon:SetTexture(ICON)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    local hl = button:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetPoint("TOPLEFT", 1, -1)
-    hl:SetPoint("BOTTOMRIGHT", -1, 1)
-    hl:SetColorTexture(1, 1, 1, 0.15)
+    button.sq = sq
+    button.sqHl = button:CreateTexture(nil, "HIGHLIGHT")
+    button.sqHl:SetPoint("TOPLEFT", 1, -1)
+    button.sqHl:SetPoint("BOTTOMRIGHT", -1, 1)
+    button.sqHl:SetColorTexture(1, 1, 1, 0.15)
 
-    button.count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    -- Minimap: the same parts and sizes as OKS Loot's round minimap button.
+    local round = CreateFrame("Frame", nil, button)
+    round:SetAllPoints()
+    local bg = round:CreateTexture(nil, "BACKGROUND")
+    bg:SetSize(24, 24)
+    bg:SetPoint("CENTER")
+    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+    local ricon = round:CreateTexture(nil, "ARTWORK")
+    ricon:SetSize(18, 18)
+    ricon:SetPoint("CENTER")
+    ricon:SetTexture(ICON)
+    ricon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    if round.CreateMaskTexture and ricon.AddMaskTexture then
+        local mask = round:CreateMaskTexture()
+        if mask then
+            mask:SetAllPoints(ricon)
+            mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            ricon:AddMaskTexture(mask)
+        end
+    end
+    local ring = round:CreateTexture(nil, "OVERLAY")
+    ring:SetSize(50, 50)
+    ring:SetPoint("TOPLEFT")
+    ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    button.round = round
+    button.roundHl = button:CreateTexture(nil, "HIGHLIGHT")
+    button.roundHl:SetAllPoints()
+    button.roundHl:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    button.roundHl:SetBlendMode("ADD")
+
+    local top = CreateFrame("Frame", nil, button)
+    top:SetAllPoints()
+    top:SetFrameLevel(button:GetFrameLevel() + 5)
+    button.count = top:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     button.count:SetPoint("BOTTOMRIGHT", -1, 1)
     button.count:SetTextColor(1, 0.82, 0)
-    button.badge = button:CreateTexture(nil, "OVERLAY")
+    button.badge = top:CreateTexture(nil, "OVERLAY")
     button.badge:SetSize(1, 1)
     button.badge:SetColorTexture(0, 0, 0, 0)
+    Place()
 
     -- A drag must not count as a click when the mouse is let go.
     button:SetScript("OnDragStart", function(self)
@@ -150,7 +207,7 @@ end
 function ns.SetButtonSize(size)
     size = math.max(14, math.min(64, tonumber(size) or 24))
     ns.DB().buttonSize = size
-    if button then button:SetSize(size, size) end
+    if button and not ns.DB().buttonOnMinimap then button:SetSize(size, size) end
 end
 
 -- Puts the button on the minimap rim (true) or back to floating free (false).

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.5
+
+- A linked piece of gear names its slot: "Anyone who can enchant [Darkmantle Cap] +8 agi?" is read as a head enchant, so it is not listed when you have no recipe for that slot (enchanters have no head enchants).
+- Minimap button: round and small like the other addons' minimap buttons (icon in the gold ring), when it sits on the minimap. Floating free, it keeps the flat square look.
+
 ## 0.7.4
 
 - "Stats" with no slot means the chest (it is the only stats enchant): "LF stats enchant" or "LF +3 stats" now match your Chest - Stats recipe, and "LF 4 stat enchant" is skipped when your best is +3.
