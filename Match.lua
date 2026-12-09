@@ -200,6 +200,12 @@ function M.Read(text)
             set[w] = true
         end
     end
+    -- "4 stat enchant": all stats is only ever a chest enchant, so it names the chest.
+    if set.STATS then
+        local slot = false
+        for _, t in ipairs(ALL_SLOTS) do if set[t] then slot = true end end
+        if not slot then set.CHEST = true end
+    end
     return {
         raw = text, plain = plain, low = " " .. table.concat(words, " ") .. " ",
         words = words, canon = canon, set = set, items = items, spells = spells,

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.4
+
+- "Stats" with no slot means the chest (it is the only stats enchant): "LF stats enchant" or "LF +3 stats" now match your Chest - Stats recipe, and "LF 4 stat enchant" is skipped when your best is +3.
+
 ## 0.7.3
 
 - A line that names an enchant's effect without a slot ("LF 4 stat enchant", "LF agility enchant") is no longer read as a general "LF enchanter" ask. It is listed only when one of your recipes matches it, so you are not auto-invited for enchants you don't have.
