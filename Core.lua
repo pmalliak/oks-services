@@ -516,14 +516,22 @@ local function AutoInvite(req)
     for _, f in ipairs(req.found) do
         if GroupInvites(f.group) then wants = true end
     end
-    if not wants then return end
+    -- Their service has its Auto-invite switch off (Services tab): say so on
+    -- the card, so it does not look like a missed invite.
+    if not wants then
+        if req.status == "New" then SetStatus(req, "Manual") end
+        return
+    end
     if ns.InGroup(req.name) then return SetStatus(req, "In group") end
     if db.sureOnly and not req.sure then
         if req.status == "New" then SetStatus(req, "Not sure") end
         return
     end
     local last = lastInvite[req.key]
-    if last and time() - last < db.cooldown then return end
+    if last and time() - last < db.cooldown then
+        if req.status == "New" then SetStatus(req, "Invited before") end
+        return
+    end
     req.autoInvited = true
     ns.Invite(req, false)
 end

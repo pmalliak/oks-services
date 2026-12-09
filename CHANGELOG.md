@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1
+
+- A recipe scroll link counts as the enchant it names: "LF ENCHANT [Formula: Enchant Chest - Major Stamina]" is read as asking for Chest - Major Stamina. If you know it, it is listed and invited as that recipe. If you don't, it is no longer listed as a general "Enchanter" ask (it used to be, because the link's words were skipped). Same for tailoring patterns.
+- A card that was not auto-invited says why instead of "New": "Manual" when that service's Auto-invite switch is off (Services tab), "Invited before" when you invited them within the last 2 minutes (Options, Invites, "Invite again after").
+
 ## 0.7.0
 
 - Profession link in adverts: write {ench} (or {tailor}) in your advert text and it is sent as your clickable [Enchanting] (or [Tailoring]) link. The link is saved when you open that profession window, so open it once per character. You can also shift-click any link into an advert box while you type in it.
