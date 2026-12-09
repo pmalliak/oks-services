@@ -76,6 +76,15 @@ local SLOT = {
 local ALL_SLOTS = { "2H", "WEAPON", "BOOTS", "BRACER", "GLOVES", "CHEST", "CLOAK", "SHIELD",
     "NECK", "RING", "HEAD", "SHOULDER", "LEGS", "BELT", "OFFHAND" }
 
+-- Equip slot of a linked item, as a slot token.
+local EQUIP_SLOT = {
+    INVTYPE_HEAD = "HEAD", INVTYPE_NECK = "NECK", INVTYPE_SHOULDER = "SHOULDER", INVTYPE_CHEST = "CHEST",
+    INVTYPE_ROBE = "CHEST", INVTYPE_WAIST = "BELT", INVTYPE_LEGS = "LEGS", INVTYPE_FEET = "BOOTS",
+    INVTYPE_WRIST = "BRACER", INVTYPE_HAND = "GLOVES", INVTYPE_FINGER = "RING", INVTYPE_CLOAK = "CLOAK",
+    INVTYPE_SHIELD = "SHIELD", INVTYPE_HOLDABLE = "OFFHAND", INVTYPE_2HWEAPON = "2H",
+    INVTYPE_WEAPON = "WEAPON", INVTYPE_WEAPONMAINHAND = "WEAPON", INVTYPE_WEAPONOFFHAND = "WEAPON",
+}
+
 -- Portal cities. Short names that are also English words ("if") only count
 -- next to a portal word or "to": "port to if" yes, "pst if you can" no.
 local CITY_WORDS = {
@@ -198,6 +207,20 @@ function M.Read(text)
             or NEEDS_SLOT[canon[i - 1] or ""]) then
             set[c] = true
             set[w] = true
+        end
+    end
+    -- A linked piece of gear names its slot: "enchant [Darkmantle Cap] +8 agi"
+    -- asks for a head enchant.
+    local function AnySlot()
+        for _, t in ipairs(ALL_SLOTS) do if set[t] then return true end end
+        return false
+    end
+    if not AnySlot() and next(items) then
+        local info = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+        for id in pairs(items) do
+            local ok, _, _, _, loc = pcall(info or error, id)
+            local slot = ok and EQUIP_SLOT[loc or ""]
+            if slot then set[slot] = true end
         end
     end
     -- "4 stat enchant": all stats is only ever a chest enchant, so it names the chest.
