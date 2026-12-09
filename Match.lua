@@ -579,10 +579,17 @@ end
 -- the effect ("+7 agility" when yours gives 5).
 local function TooStrong(line, r)
     if r.group ~= "enchanting" then return false end
+    -- A rank word asks for that rank: "lesser healing power" is not your
+    -- Healing Power (higher or lower). No rank word = any of yours.
     if r.rank then
+        local named, same = false, false
         for _, w in ipairs(line.words) do
-            if RANK[w] and RANK[w] > r.rank and w ~= "mighty" then return true end
+            if RANK[w] and w ~= "mighty" then
+                named = true
+                if RANK[w] == r.rank then same = true end
+            end
         end
+        if named and not same then return true end
     end
     if r.amount and r.effect then
         local canon = line.canon
