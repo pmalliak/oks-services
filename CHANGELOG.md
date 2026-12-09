@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.7
+
+- People buying a recipe are skipped: "WTB [Formula: Enchant Weapon - Crusader]" is someone who wants the recipe scroll, not the enchant. A Formula or Pattern link only counts as an enchant or tailoring ask when the line also asks for the work ("LF enchant [Formula: ...]", "who can make [Pattern: ...]").
+
 ## 0.7.6
 
 - A rank word asks for that exact rank: "LF bracer lesser heal power" no longer matches your Bracer - Healing Power, and "LF cloak lesser agility" no longer matches Cloak - Greater Agility. With no rank word ("LF bracer healing power"), any rank you have still matches.

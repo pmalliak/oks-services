@@ -178,6 +178,21 @@ function M.Read(text)
     plain = plain:gsub("|T.-|t", ""):gsub("{.-}", " ")
     -- Item and spell names in links ("[Holy Bologna: ...]") are not words of
     -- the ask; the link itself is read above.
+    -- A recipe scroll link with no ask for the work around it ("WTB [Formula:
+    -- ...]") is someone buying the recipe itself, not an enchant.
+    local scroll = plain:find("%[Formula:") or plain:find("%[Pattern:")
+    local buysRecipe = false
+    if scroll then
+        buysRecipe = true
+        local outside = plain:gsub("%[.-%]", " "):lower()
+        for w in outside:gmatch("%a+") do
+            w = Unslip(w)
+            if CANON[w] == "ENCH" or CANON[w] == "TAILOR" or w == "craft" or w == "make" or w == "made"
+                or w == "crafter" or w == "tailor" then
+                buysRecipe = false
+            end
+        end
+    end
     -- A recipe scroll link ("[Formula: Enchant Chest - Major Stamina]") names
     -- what they want made, so its words do count.
     local low = plain:gsub("%[(.-)%]", function(name)
@@ -235,6 +250,7 @@ function M.Read(text)
         question = plain:find("?", 1, true) ~= nil,
         -- A link to a whole profession ("[Enchanting]"): what a seller posts.
         profLink = text:find("|Htrade:", 1, true) ~= nil,
+        buysRecipe = buysRecipe,
     }
 end
 
@@ -471,6 +487,7 @@ end
 M.EnchantAd = EnchantAd
 
 function M.Ignored(line)
+    if line.buysRecipe then return true end
     return HasWordOrPhrase(line, ignoreWords) ~= nil or GroupAd(line) or MenuAd(line) or OfferAd(line) or EnchantAd(line)
 end
 
