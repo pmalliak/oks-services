@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+
+- Profession link in adverts: write {ench} (or {tailor}) in your advert text and it is sent as your clickable [Enchanting] (or [Tailoring]) link. The link is saved when you open that profession window, so open it once per character. You can also shift-click any link into an advert box while you type in it.
+- Advert reminder: the Yell button's menu has "Remind me every 2 min" (Enchanting or Portals and water). Picking one posts it now, then every 2 minutes the Yell button glows and your alert sound plays; one click on Yell posts it again. The game does not let addons post by themselves, so the click stays yours. Waits while you are in combat or in a dungeon, and is off again at each login.
+- Minutes between reminders: Options, Messages, "Advert reminder (minutes)".
+- Key binding: Key Bindings, AddOns, OKS Services, "Post your advert" (same as /svc ad, which now posts the reminder's advert).
+
 ## 0.6.0
 
 - Presets: a Preset button next to Auto-inv/Manual (Requests tab and side list header). Set up the Services tab the way you want, then "Save current setup as..." and give it a name. Click a name to switch. A preset keeps which services and recipes are on, their Auto-invite and I travel switches, and the master auto-invite switch. A * after the name means you changed something since picking it ("Save changes" updates it). Rename and Delete are in the same menu. Macro: /svc preset Name.

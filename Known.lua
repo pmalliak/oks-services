@@ -166,11 +166,25 @@ function K.Mats(id)
     return #out > 0 and out or nil
 end
 
+-- Saves the clickable [Enchanting] / [Tailoring] link of your own open
+-- profession window, for {ench} / {tailor} in your adverts. The game only
+-- hands it out while the window is open, so it is kept per character.
+function K.SaveLink(prof)
+    if not C_TradeSkillUI.GetTradeSkillListLink then return end
+    local ok, link = pcall(C_TradeSkillUI.GetTradeSkillListLink)
+    if not ok or type(link) ~= "string" or (issecretvalue and issecretvalue(link)) then return end
+    if not link:find("|H", 1, true) then return end
+    local c = Char()
+    c.profLinks = c.profLinks or {}
+    c.profLinks[prof] = link
+end
+
 -- Reads the recipes the open profession window shows as learned.
 function K.ScanRecipes()
     if not (C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs) or not OwnWindow() then return end
     local prof = WindowProfession()
     if not prof then return end
+    K.SaveLink(prof)
     local list = {}
     local n = 0
     -- Categories as the profession window groups them (Boots, Bracer...), in its order.

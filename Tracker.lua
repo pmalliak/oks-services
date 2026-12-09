@@ -393,8 +393,9 @@ local function Build()
         Render()
     end, "Auto-inv: people are invited as soon as they ask (for services with Auto-invite on). Manual: they are only listed and you click Invite. Click to switch.", "Invites")
     frame.inv:SetPoint("RIGHT", frame.mode, "LEFT", -6, 0)
-    local yell = S.IconButton(header, "Yell", function(self) ns.YellMenu(self) end,
-        "Posts your enchanting or portals and water advert in Trade or as a yell (text in Options, Messages).", "Advert")
+    local yell = S.IconButton(header, "Yell", function(self) ns.YellClick(self) end,
+        "Posts your enchanting or portals and water advert in Trade or as a yell (text in Options, Messages). Glows when the advert reminder is due: one click posts it.", "Advert")
+    ns.AddAdvertButton(yell)
     yell:SetPoint("RIGHT", frame.inv, "LEFT", -6, 0)
     frame.preset = S.IconButton(header, "Preset", function(self) ns.Presets.Menu(self) end, ns.Presets and ns.Presets.TIP or "Named setups of the Services tab.", "Presets")
     frame.preset:SetPoint("RIGHT", yell, "LEFT", -6, 0)
