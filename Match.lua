@@ -633,7 +633,11 @@ function M.Find(line, services)
     -- no neck enchant: a line that names a slot asks for that slot.
     local namesSlot = false
     for _, slot in ipairs(ALL_SLOTS) do if Has(line, slot) then namesSlot = true end end
-    if services.enchAny and Has(line, "ENCH") and not crafted and not namesSlot and not NamesEnchant(line) then
+    -- Same for a line that names an effect ("4 stat enchant", "lf agility
+    -- enchant"): they want that enchant, and none of yours matched it.
+    local namesEffect = false
+    for t in pairs(NEEDS_SLOT) do if Has(line, t) then namesEffect = true end end
+    if services.enchAny and Has(line, "ENCH") and not crafted and not namesSlot and not namesEffect and not NamesEnchant(line) then
         Add("enchAny", "Enchanter", "enchAny")
     end
     if services.tailorAny and Has(line, "TAILOR") and not crafted then Add("tailorAny", "Tailor", "tailorAny") end

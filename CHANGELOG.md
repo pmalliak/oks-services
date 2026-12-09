@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3
+
+- A line that names an enchant's effect without a slot ("LF 4 stat enchant", "LF agility enchant") is no longer read as a general "LF enchanter" ask. It is listed only when one of your recipes matches it, so you are not auto-invited for enchants you don't have.
+
 ## 0.7.2
 
 - Target button on every request: Cards view (between Whisper and Link), Lines view ("T") and the main window. One click targets that player. Works out of combat only (the game blocks it in combat; the button tells you so).
