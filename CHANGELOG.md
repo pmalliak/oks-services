@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2
+
+- Target button on every request: Cards view (between Whisper and Link), Lines view ("T") and the main window. One click targets that player. Works out of combat only (the game blocks it in combat; the button tells you so).
+
 ## 0.7.1
 
 - A recipe scroll link counts as the enchant it names: "LF ENCHANT [Formula: Enchant Chest - Major Stamina]" is read as asking for Chest - Major Stamina. If you know it, it is listed and invited as that recipe. If you don't, it is no longer listed as a general "Enchanter" ask (it used to be, because the link's words were skipped). Same for tailoring patterns.

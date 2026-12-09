@@ -90,6 +90,7 @@ local function BuildRow(i)
         "Recipes: whispers the link. Water and food: opens a trade. Portals you have: casts the portal.")
     row.thanks = Btn(row, "Thanks", 60, function() if row.req then ns.UI.Thank(row.req) end end,
         "Whispers your thank-you line (set it in Options).")
+    row.target = Btn(row, "Target", 50, function() ns.TargetBlocked() end, "Targets this player (out of combat).")
     row.remove = Btn(row, "x", 20, function(_, button) if row.req then ns.RemoveClick(row.req, button) end end, "Click: remove this request. Right-click or shift-click: also ignore this player (their chat lines are never listed again).")
     row.remove:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.remove:SetPoint("BOTTOMRIGHT", -5, 5)
@@ -98,6 +99,9 @@ local function BuildRow(i)
     row.whisper:SetPoint("LEFT", row.invite, "RIGHT", 2, 0)
     row.link:SetPoint("LEFT", row.whisper, "RIGHT", 2, 0)
     row.thanks:SetPoint("LEFT", row.link, "RIGHT", 2, 0)
+    row.target:SetPoint("LEFT", row.whisper, "RIGHT", 2, 0)
+    row.link:ClearAllPoints()
+    row.link:SetPoint("LEFT", row.target, "RIGHT", 2, 0)
 
     row:SetScript("OnEnter", function(self)
         local r = self.req
@@ -125,8 +129,9 @@ local function LayoutButtons(row)
     row.invite:ClearAllPoints()
     if hi then row.invite:SetPoint("LEFT", row.greet, "RIGHT", 2, 0)
     else row.invite:SetPoint("BOTTOMLEFT", 9, 5) end
-    local width = (row:GetWidth() or (W - 12)) - 9 - 5 - 20 - 2 * 5 - (hi and 32 or 0)
-    local each = math.max(40, math.floor(width / 4))
+    local width = (row:GetWidth() or (W - 12)) - 9 - 5 - 20 - 2 * 6 - (hi and 32 or 0)
+    local each = math.max(40, math.floor(width / 5))
+    row.target:SetWidth(each)
     row.greet:SetWidth(30)
     row.invite:SetWidth(each)
     row.whisper:SetWidth(each)
@@ -159,7 +164,9 @@ local function BuildCompactRow(i)
     row.link = B("Link", 36, function(self) if row.req then ns.UI.Link(row.req, self) end end, "Recipes: whispers the link. Water and food: opens a trade. Portals you have: casts the portal.")
     row.link:SetPoint("RIGHT", row.thanks, "LEFT", -3, 0)
     row.whisper = B("W", 26, function(self) if row.req then ns.UI.Whisper(row.req, self) end end, "Menu of whisper lines: your line for their service and your quick replies.")
-    row.whisper:SetPoint("RIGHT", row.link, "LEFT", -3, 0)
+    row.target = B("T", 22, function() ns.TargetBlocked() end, "Target: targets this player (out of combat).")
+    row.target:SetPoint("RIGHT", row.link, "LEFT", -3, 0)
+    row.whisper:SetPoint("RIGHT", row.target, "LEFT", -3, 0)
     row.invite = B("Invite", 48, function()
         if not row.req then return end
         if ns.InGroup(row.req.name) then ns.UI.Kick(row.req) else ns.InviteOrJoin(row.req) end
@@ -205,7 +212,7 @@ local function LayoutCompact()
         row:SetHeight(CROW_H)
         row:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -HEADER_H - 4 - (i - 1) * (CROW_H + CROW_GAP))
         row:SetPoint("RIGHT", frame, "RIGHT", -4, 0)
-        for _, b in ipairs({ row.remove, row.thanks, row.link, row.whisper, row.invite, row.greet }) do b:SetHeight(bh) end
+        for _, b in ipairs({ row.remove, row.thanks, row.link, row.target, row.whisper, row.invite, row.greet }) do b:SetHeight(bh) end
     end
 end
 
@@ -262,6 +269,7 @@ local function RenderCompact(list, colors)
             row.link:SetText(ns.UI.LinkLabel(req))
             if ns.UpdateCast then ns.UpdateCast(row.link, req) end
             if ns.UpdateGo then ns.UpdateGo(row, req, function(b) b:SetPoint("RIGHT", row.status, "LEFT", -4, 0) end) end
+            if ns.UpdateTarget then ns.UpdateTarget(row.target, req) end
         end
     end
 end
@@ -299,6 +307,7 @@ local function Render()
             row.link:SetText(ns.UI.LinkLabel(req))
             if ns.UpdateCast then ns.UpdateCast(row.link, req) end
             if ns.UpdateGo then ns.UpdateGo(row, req, function(b) b:SetPoint("RIGHT", row.status, "LEFT", -4, 0) end) end
+            if ns.UpdateTarget then ns.UpdateTarget(row.target, req) end
         end
     end
     local db = ns.DB()

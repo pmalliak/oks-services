@@ -187,6 +187,50 @@ function ns.UpdateGo(row, req, place)
     b:SetShown(row:IsVisible() and true or false)
 end
 
+-- The Target button: an invisible secure button over the row's Target
+-- button that runs /targetexact Name (only a click may target). In combat it
+-- hides and the button under it says so.
+local tars = {}
+local function MakeTarget(over)
+    local b = CreateFrame("Button", nil, UIParent, "SecureActionButtonTemplate")
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    b:Hide()
+    b:SetScript("OnEnter", function()
+        local enter = over:GetScript("OnEnter")
+        if enter then enter(over) end
+    end)
+    b:SetScript("OnLeave", function()
+        local leave = over:GetScript("OnLeave")
+        if leave then leave(over) end
+    end)
+    over:HookScript("OnHide", function() if not InCombat() then b:Hide() end end)
+    rawset(over, "oksTarget", b)
+    tars[#tars + 1] = b
+    return b
+end
+
+function ns.UpdateTarget(over, req)
+    if not over or InCombat() then return end
+    local b = rawget(over, "oksTarget")
+    if not req or not req.name then
+        if b then b:Hide(); b:ClearAllPoints() end
+        return
+    end
+    b = b or MakeTarget(over)
+    b:SetAttribute("type", "macro")
+    b:SetAttribute("macrotext", "/targetexact " .. req.name)
+    b:ClearAllPoints()
+    b:SetAllPoints(over)
+    b:SetFrameStrata(over:GetFrameStrata() or "HIGH")
+    b:SetFrameLevel((over:GetFrameLevel() or 1) + 6)
+    b:SetShown(over:IsVisible() and true or false)
+end
+
+-- The Target button itself is only clicked when the secure one is away (combat).
+function ns.TargetBlocked()
+    ns.Print("Targeting from the list works out of combat only.")
+end
+
 -- Combat: hide every Portal button (the Link button shows again); redraw after.
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_REGEN_DISABLED")
@@ -200,6 +244,10 @@ ev:SetScript("OnEvent", function(_, event)
             if b.link then b.link:SetAlpha(1) end
         end
         for _, b in ipairs(gos) do
+            b:Hide()
+            b:ClearAllPoints()
+        end
+        for _, b in ipairs(tars) do
             b:Hide()
             b:ClearAllPoints()
         end
