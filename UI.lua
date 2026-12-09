@@ -463,9 +463,10 @@ local function BuildRequestsPage(parent)
     end)
     sideBtn:SetPoint("RIGHT", clear, "LEFT", -4, 0)
     Tooltip(sideBtn, "Side list", "Switch to a narrow request list you can keep open while playing, like the quest tracker.")
-    local yell = Button(page, "Yell", 50, function(self) ns.YellMenu(self) end)
+    local yell = Button(page, "Yell", 50, function(self) ns.YellClick(self) end)
     yell:SetPoint("RIGHT", sideBtn, "LEFT", -4, 0)
-    Tooltip(yell, "Advert", "Posts your enchanting or portals and water advert in Trade or as a yell (text in Options, Messages). Macros: /svc trade ench, /svc trade port, /svc yell ench, /svc yell port")
+    Tooltip(yell, "Advert", "Posts your enchanting or portals and water advert in Trade or as a yell (text in Options, Messages). The menu can also remind you every few minutes: the button glows, one click posts it. Macros: /svc ad, /svc trade ench, /svc trade port, /svc yell ench, /svc yell port")
+    ns.AddAdvertButton(yell)
     ui.preset = Button(page, "Preset", 110, function(self) ns.Presets.Menu(self) end)
     ui.preset:SetPoint("LEFT", ui.auto, "RIGHT", 6, 0)
     Tooltip(ui.preset, "Presets", function() return ns.Presets.TIP end)
@@ -833,6 +834,26 @@ local function Edit(parent, width, get, set)
     return eb
 end
 
+-- Shift-click on a link while an advert box has the cursor puts the link in
+-- that box (the game only does this for the chat box by itself).
+do
+    local lastLink, lastAt
+    local function OnInsertLink(link)
+        local f = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+        if not (f and f.oksLinks and type(link) == "string") then return end
+        local now = GetTime()
+        if link == lastLink and lastAt == now then return end
+        lastLink, lastAt = link, now
+        f:Insert(link)
+    end
+    if ChatFrameUtil and type(ChatFrameUtil.InsertLink) == "function" then
+        hooksecurefunc(ChatFrameUtil, "InsertLink", OnInsertLink)
+    end
+    if type(ChatEdit_InsertLink) == "function" then
+        hooksecurefunc("ChatEdit_InsertLink", OnInsertLink)
+    end
+end
+
 local function RenderOptions()
     local page = pages[3]
     local db = ns.DB()
@@ -1017,8 +1038,14 @@ local function BuildOptionsPage(parent)
     Toggle(msg, "Greet automatically when they join (hides the Hi button)", function() return db.greetOnJoin end, function(v) db.greetOnJoin = v; ns.Changed() end)
     Toggle(msg, "/svc ad posts your advert in Trade (off: as a yell)", function() return db.advertTrade end, function(v) db.advertTrade = v end)
     Toggle(msg, "Greet in party chat (once they joined)", function() return db.greetParty end, function(v) db.greetParty = v end)
-    Field(msg, "Advert: enchanting", 300, function() return db.yellEnch end, function(v) db.yellEnch = v end, "Advert button, Enchanting. Macros: /svc trade ench, /svc yell ench")
-    Field(msg, "Advert: portals & water", 300, function() return db.yellPort end, function(v) db.yellPort = v end, "Advert button, Portals and water. Macros: /svc trade port, /svc yell port")
+    Note(msg, "Adverts: write {ench} or {tailor} for your clickable [Enchanting] or [Tailoring] link (open that profession window once so it is saved). You can also shift-click any link into the box while you type in it.")
+    local adE = Field(msg, "Advert: enchanting", 300, function() return db.yellEnch end, function(v) db.yellEnch = v end, "Advert button, Enchanting. {ench} = your [Enchanting] link. Macros: /svc trade ench, /svc yell ench")
+    local adP = Field(msg, "Advert: portals & water", 300, function() return db.yellPort end, function(v) db.yellPort = v end, "Advert button, Portals and water. Macros: /svc trade port, /svc yell port")
+    adE.oksLinks, adP.oksLinks = true, true
+    local every = Field(msg, "Advert reminder (minutes)", 40, function() return db.advertEvery or 2 end, function(v)
+        db.advertEvery = math.max(1, math.floor(tonumber(v) or db.advertEvery or 2))
+    end, "Turn the reminder on in the Yell button's menu. Every this many minutes the Yell button glows and your alert sound plays; one click on it (or your key in Key Bindings, AddOns, or /svc ad) posts the advert. Off again at each login.")
+    every:SetNumeric(true)
     Field(msg, "Thanks", 230, function() return db.thanks end, function(v) db.thanks = v end, "Sent by the Thanks button.")
     Toggle(msg, "Thanks also removes them from the group", function() return db.thankKick end, function(v) db.thankKick = v end)
     Toggle(msg, "Thanks also clears the request", function() return db.thankRemove end, function(v) db.thankRemove = v end)

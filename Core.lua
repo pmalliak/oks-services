@@ -69,6 +69,7 @@ local DEFAULTS = {
     menuOwnMats = true,      -- the order answer offers your own materials
     -- menuOrderText: your own order answer ({enchant} = the link); nil = automatic
     advertTrade = true,      -- adverts (Yell button) go to the Trade channel; false = /yell
+    advertEvery = 2,         -- advert reminder: minutes between glows of the Yell button
     greetParty = false,      -- Hi button: party chat instead of a whisper once they are in your group
     yellEnch = "Enchanter here! All free, tips welcome. Whisper me what you need.",
     yellPort = "Mage portals to all cities and free water! Tips welcome. Whisper me \"port\" and the city, or \"water\".",
@@ -539,12 +540,110 @@ local function TradeChannel()
     end
 end
 
+-- Profession links in adverts: {ench} / {enchanting} and {tailor} / {tailoring}
+-- become your clickable [Enchanting] / [Tailoring] link, saved the last time
+-- you opened that profession window (Known.lua). Not saved yet = plain word.
+local PROF_TOKENS = {
+    ench = { "enchanting", "Enchanting" }, enchanting = { "enchanting", "Enchanting" },
+    tailor = { "tailoring", "Tailoring" }, tailoring = { "tailoring", "Tailoring" },
+}
+
+function ns.AdvertText(text)
+    local links = (ns.CharDB() or {}).profLinks or {}
+    local missing
+    text = (text or ""):gsub("{(%a+)}", function(word)
+        local t = PROF_TOKENS[word:lower()]
+        if not t then return nil end
+        local link = links[t[1]]
+        if link then return link end
+        missing = t[2]
+        return t[2]
+    end)
+    return text, missing
+end
+
+-- Timed reminder: every few minutes (Options, Messages) the Yell buttons glow
+-- and your alert sound plays; one click on Yell (or your key, or /svc ad)
+-- then posts it. The game does not let an addon post by itself, so a click
+-- or key press is always the last step. Off at every login.
+ns.advert = { kind = nil, due = 0, ready = false, buttons = {} }
+
+function ns.AdvertEvery()
+    return math.max(1, tonumber(ns.DB().advertEvery) or 2)
+end
+
+function ns.SetAdvertGlow(on)
+    for _, b in ipairs(ns.advert.buttons) do
+        if b.adGlow then
+            if on then b.adGlow:Show(); b.adAnim:Play() else b.adAnim:Stop(); b.adGlow:Hide() end
+        end
+    end
+end
+
+-- A Yell button that glows when the reminder is due.
+function ns.AddAdvertButton(b)
+    local g = b:CreateTexture(nil, "BACKGROUND", nil, -1)
+    g:SetPoint("TOPLEFT", -3, 3)
+    g:SetPoint("BOTTOMRIGHT", 3, -3)
+    g:SetColorTexture(1, 0.82, 0, 0.45)
+    g:Hide()
+    local anim = g:CreateAnimationGroup()
+    anim:SetLooping("BOUNCE")
+    local fade = anim:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1)
+    fade:SetToAlpha(0.25)
+    fade:SetDuration(0.6)
+    b.adGlow, b.adAnim = g, anim
+    local list = ns.advert.buttons
+    list[#list + 1] = b
+    if ns.advert.ready then ns.SetAdvertGlow(true) end
+end
+
+-- Starts (kind "ench"/"port") or stops (nil) the reminder.
+function ns.SetAdvertTimer(kind)
+    local a = ns.advert
+    a.kind, a.ready = kind, false
+    a.due = time() + ns.AdvertEvery() * 60
+    ns.SetAdvertGlow(false)
+    if kind then
+        ns.Print("Advert reminder on: every %d min the Yell button glows; click it (or /svc ad) to post.", ns.AdvertEvery())
+    end
+end
+
+local function AdvertSent()
+    local a = ns.advert
+    a.ready = false
+    a.due = time() + ns.AdvertEvery() * 60
+    ns.SetAdvertGlow(false)
+end
+
+if C_Timer and C_Timer.NewTicker then
+    C_Timer.NewTicker(1, function()
+        local a = ns.advert
+        if not a.kind or a.ready or time() < a.due or not OKSServicesDB then return end
+        -- Not while fighting or inside a dungeon: it waits until you are out.
+        if UnitAffectingCombat and UnitAffectingCombat("player") then return end
+        if IsInInstance and IsInInstance() then return end
+        a.ready = true
+        ns.SetAdvertGlow(true)
+        if ns.PlayAlert then ns.PlayAlert() end
+        ns.Print("Time for your %s advert: click Yell (or /svc ad).", a.kind == "port" and "portals" or "enchanting")
+    end)
+end
+
 -- Your advert in Trade or as a yell. where: "trade", "yell" or nil (your setting).
--- Both need a click behind them (button, menu or macro).
+-- Both need a click behind them (button, menu, key or macro).
 function ns.Yell(kind, where)
     local db = ns.DB()
-    local text = kind == "port" and db.yellPort or db.yellEnch
-    if not text or strtrim(text) == "" then return end
+    local raw = kind == "port" and db.yellPort or db.yellEnch
+    if not raw or strtrim(raw) == "" then return end
+    local text, missing = ns.AdvertText(raw)
+    if #text > 255 then
+        return ns.Print("Your advert is %d letters long with its links; chat takes 255. Shorten it in Options, Messages.", #text)
+    end
+    if missing then
+        ns.Print("Open your %s window once so the addon can save its link. Sent as plain text this time.", missing)
+    end
     where = where or (db.advertTrade and "trade" or "yell")
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
     if where == "trade" then
@@ -552,15 +651,29 @@ function ns.Yell(kind, where)
         if not id then return ns.Print("You are not in the Trade channel here (only in cities).") end
         local ok = send and pcall(send, text, "CHANNEL", nil, id)
         if not ok and ChatFrame_OpenChat then ChatFrame_OpenChat("/" .. id .. " " .. text) end
+        AdvertSent()
         return
     end
     local ok = send and pcall(send, text, "YELL")
     if not ok and ChatFrame_OpenChat then ChatFrame_OpenChat("/y " .. text) end
+    AdvertSent()
 end
+
+-- Left click on a Yell button: the due advert when it glows, else the menu.
+function ns.YellClick(owner)
+    if ns.advert.ready and ns.advert.kind then return ns.Yell(ns.advert.kind) end
+    ns.YellMenu(owner)
+end
+
+-- Key binding (Options, Key Bindings, AddOns, OKS Services) and /svc ad.
+function OKSServices_Advert()
+    ns.Yell(ns.advert.kind or "ench")
+end
+BINDING_HEADER_OKSSERVICES = "OKS Services"
+BINDING_NAME_OKSSERVICES_ADVERT = "Post your advert"
 
 function ns.YellMenu(owner)
     if not (MenuUtil and MenuUtil.CreateContextMenu and owner) then return ns.Yell("ench") end
-    local db = ns.DB()
     MenuUtil.CreateContextMenu(owner, function(_, root)
         root:CreateTitle("Trade")
         root:CreateButton("Enchanting", function() ns.Yell("ench", "trade") end)
@@ -568,6 +681,22 @@ function ns.YellMenu(owner)
         root:CreateTitle("Yell")
         root:CreateButton("Enchanting", function() ns.Yell("ench", "yell") end)
         root:CreateButton("Portals and water", function() ns.Yell("port", "yell") end)
+        local where = ns.DB().advertTrade and "Trade" or "yell"
+        root:CreateTitle(("Remind me every %d min (%s)"):format(ns.AdvertEvery(), where))
+        local function Is(k) return function() return ns.advert.kind == k end end
+        local function Set(k) return function()
+            ns.SetAdvertTimer(k)
+            if k then ns.Yell(k) end
+        end end
+        if root.CreateRadio then
+            root:CreateRadio("Off", Is(nil), Set(nil))
+            root:CreateRadio("Enchanting", Is("ench"), Set("ench"))
+            root:CreateRadio("Portals and water", Is("port"), Set("port"))
+        else
+            root:CreateButton("Off", Set(nil))
+            root:CreateButton("Enchanting", Set("ench"))
+            root:CreateButton("Portals and water", Set("port"))
+        end
     end)
 end
 
@@ -1131,10 +1260,11 @@ SlashCmdList.OKSSERVICES = function(msg)
         local on = not ns.DB().trackerLocked
         if ns.SetTrackerLocked then ns.SetTrackerLocked(on) end
         ns.Print(on and "Side list locked." or "Side list unlocked.")
-    elseif msg:match("^yell ") or msg:match("^trade ") or msg:match("^ad ") then
+    elseif msg:match("^yell ") or msg:match("^trade ") or msg:match("^ad ") or msg == "ad" then
         -- /svc ad ench|port (your setting), /svc trade ench|port, /svc yell ench|port
         local where = msg:match("^yell ") and "yell" or (msg:match("^trade ") and "trade" or nil)
-        ns.Yell(msg:find("port") and "port" or "ench", where)
+        local kind = msg:find("port") and "port" or (msg:find("ench") and "ench" or ns.advert.kind or "ench")
+        ns.Yell(kind, where)
     elseif msg == "where" then
         ns.WhereReport()
     elseif msg:match("^preset") then

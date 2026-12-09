@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="OKSSERVICES_ADVERT" header="OKSSERVICES" category="ADDONS">
+        OKSServices_Advert()
+    </Binding>
+</Bindings>
