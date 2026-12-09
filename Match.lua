@@ -169,7 +169,12 @@ function M.Read(text)
     plain = plain:gsub("|T.-|t", ""):gsub("{.-}", " ")
     -- Item and spell names in links ("[Holy Bologna: ...]") are not words of
     -- the ask; the link itself is read above.
-    local low = plain:gsub("%[.-%]", " "):lower()
+    -- A recipe scroll link ("[Formula: Enchant Chest - Major Stamina]") names
+    -- what they want made, so its words do count.
+    local low = plain:gsub("%[(.-)%]", function(name)
+        local made = name:match("^Formula:%s*(.+)$") or name:match("^Pattern:%s*(.+)$")
+        return made and (" " .. made .. " ") or " "
+    end):lower()
     low = low:gsub("two[%s%-]?hand[a-z]*", "2h"):gsub("2[%s%-]hand[a-z]*", "2h")
     low = low:gsub("thunder%s+bluff", "thunderbluff"):gsub("spell%s+power", "spellpower")
     low = low:gsub("run%s+speed", "runspeed"):gsub("all%s+stats", "allstats")

@@ -15,7 +15,7 @@ local reqOffset, svcOffset = 0, 0
 
 local STATUS_COLOR = {
     New = "ffffffff", Invited = "ff33bbff", Joined = "ff33ff66", ["In group"] = "ff33ff66",
-    Declined = "ffff5555", ["In a group"] = "ffff9933", ["Join asked"] = "ff33bbff", ["Not sure"] = "ffbbbbbb", ["Wrong city"] = "ffff7744", ["Wrong city, kick"] = "ffff7744", ["Not found"] = "ffff5555", Left = "ff999999",
+    Declined = "ffff5555", ["In a group"] = "ffff9933", ["Join asked"] = "ff33bbff", ["Not sure"] = "ffbbbbbb", Manual = "ffbbbbbb", ["Invited before"] = "ffbbbbbb", ["Wrong city"] = "ffff7744", ["Wrong city, kick"] = "ffff7744", ["Not found"] = "ffff5555", Left = "ff999999",
     ["Group full"] = "ffff9933", ["Raid full"] = "ffff9933", ["Not leader"] = "ffff9933", Error = "ffff5555",
     Thanked = "ffff80ff", Greeted = "ffffd100",
 }
