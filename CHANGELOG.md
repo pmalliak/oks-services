@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.11
+
+- Link button: a click whispers the matched recipe link at once. Shift-click puts the link and your line for their service in the chat box, so you can change it and press Enter.
+- Link* (with a star) means the request could mean other ranks or recipes: right-click it for the menu (pick one, all of them, or edit in the chat box). Before, a click opened that menu.
+
 ## 0.7.10
 
 - Wrong city kick: the game can quietly refuse a kick that no click started, so the addon said "kicking" and nothing happened. Two seconds later it now looks again. If they are still in the group, their card says "Wrong city, kick", you get a chat line and the alert sound, and one click on Kick removes them.
