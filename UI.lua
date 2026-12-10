@@ -384,7 +384,8 @@ local function Thank(req)
     local ok = send and pcall(send, msg, "WHISPER", nil, req.full)
     if not ok and ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. req.full .. " " .. msg) end
     req.status = "Thanked"
-    if db.thankKick and ns.InGroup(req.name) then Kick(req) end
+    -- Shift-click: also removes them from the group (the click is yours, so the game allows it).
+    if IsShiftKeyDown and IsShiftKeyDown() and ns.InGroup(req.name) then Kick(req) end
     if db.thankRemove then
         C_Timer.After(2, function() ns.RemoveRequest(req) end)
     end
@@ -426,7 +427,7 @@ local function BuildRequestRow(page, i)
     row.kick:SetPoint("RIGHT", row.remove, "LEFT", -2, 0)
     row.thanks = Button(row, "Thanks", 56, function() if row.req then Thank(row.req) end end)
     row.thanks:SetPoint("RIGHT", row.kick, "LEFT", -2, 0)
-    Tooltip(row.thanks, "Thank you", "Whispers your thank-you line (set it in Options).")
+    Tooltip(row.thanks, "Thank you", "Whispers your thank-you line (set it in Options). Shift-click: also removes them from the group.")
     row.link = Button(row, "Link", 40, function(self, button) if row.req then Link(row.req, self, button) end end)
     row.link:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.link:SetPoint("RIGHT", row.thanks, "LEFT", -2, 0)
@@ -1105,8 +1106,7 @@ local function BuildOptionsPage(parent)
         db.advertEvery = math.max(1, math.floor(tonumber(v) or db.advertEvery or 2))
     end, "Turn the reminder on in the Yell button's menu. Every this many minutes the Yell button glows and your alert sound plays; one click on it (or your key in Key Bindings, AddOns, or /svc ad) posts the advert. Off again at each login.")
     every:SetNumeric(true)
-    Field(msg, "Thanks", 230, function() return db.thanks end, function(v) db.thanks = v end, "Sent by the Thanks button.")
-    Toggle(msg, "Thanks also removes them from the group", function() return db.thankKick end, function(v) db.thankKick = v end)
+    Field(msg, "Thanks", 230, function() return db.thanks end, function(v) db.thanks = v end, "Sent by the Thanks button. Shift-click Thanks to also remove them from the group.")
     Toggle(msg, "Thanks also clears the request", function() return db.thankRemove end, function(v) db.thankRemove = v end)
     Sub(msg, "Whisper, per service (empty: the default)")
     db.whispers = db.whispers or {}

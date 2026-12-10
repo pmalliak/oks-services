@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.13
+
+- Thanks button: a click only whispers your thank-you line. Shift-click also removes them from the group. The "Thanks also removes them from the group" option is gone (shift-click does it when you want it).
+
 ## 0.7.12
 
 - An enchant with a long, unusual one-word name matches without the slot: "LF enchanter for Revelation" now finds your Weapon - Revelation recipe (the Link button works). Short or common words (Holy Power, Fire...) still need the slot.
