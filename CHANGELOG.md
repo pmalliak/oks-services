@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.12
+
+- An enchant with a long, unusual one-word name matches without the slot: "LF enchanter for Revelation" now finds your Weapon - Revelation recipe (the Link button works). Short or common words (Holy Power, Fire...) still need the slot.
+- Revelation is a known enchant name: if you don't have it, "LF enchanter for Revelation" is skipped, not invited as a general enchanter ask.
+
 ## 0.7.11
 
 - Link button: a click whispers the matched recipe link at once. Shift-click puts the link and your line for their service in the chat box, so you can change it and press Enter.
