@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.14
+
+- "Advanced" is a rank word: "LF advanced skinning on gloves" no longer matches your Gloves - Skinning. Advanced Mining, Herbalism or Skinning still matches when you have that recipe.
+
 ## 0.7.13
 
 - Thanks button: a click only whispers your thank-you line. Shift-click also removes them from the group. The "Thanks also removes them from the group" option is gone (shift-click does it when you want it).
