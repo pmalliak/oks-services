@@ -308,6 +308,14 @@ local function AnyRule(line, rules)
     return false
 end
 
+-- Words too common to name an enchant alone: they still need the slot.
+local COMMON = {}
+for w in ([[holy shadow fire frost nature arcane power damage spell spells attack weapon
+    minor lesser greater superior major speed resistance protection blocking]]):gmatch("%S+") do COMMON[w] = true end
+local function DistinctName(t)
+    return type(t) == "string" and #t >= 6 and t == t:lower() and not COMMON[t] and not NEEDS_SLOT[t]
+end
+
 -- Rules for an enchant, from its name: "Enchant Cloak - Greater Agility" is
 -- asked as "cloak agi"; "Enchant Weapon - Crusader" just as "crusader".
 function M.EnchantRules(name)
@@ -327,7 +335,8 @@ function M.EnchantRules(name)
     if #tokens == 0 then tokens = { (effect:lower():gsub("[^%w]", "")) } end
     -- One plain word ("Holy Power" -> "holy") is too loose alone: it needs the
     -- slot too, unless it is a well-known enchant name (crusader, fiery...).
-    if #tokens == 1 and not (M.IsNamedEnchant and M.IsNamedEnchant(tokens[1])) then needsSlot = true end
+    -- A long, unusual word ("Revelation") is a name on its own too.
+    if #tokens == 1 and not (M.IsNamedEnchant and M.IsNamedEnchant(tokens[1])) and not DistinctName(tokens[1]) then needsSlot = true end
     local r = {}
     if needsSlot then r[1] = slot end
     for _, t in ipairs(tokens) do r[#r + 1] = t end
@@ -572,7 +581,7 @@ for w in ([[crusader fiery lifesteal lifestealing icy chill unholy demonslaying 
     mongoose executioner soulfrost sunfire battlemaster spellsurge savagery potency
     winters mighty riding striking impact beastslayer beastslaying
     dodge deflection threat stealth vitality surefooted cats swiftness boar
-    healing spellpower runspeed allstats]]):gmatch("%S+") do NAMED_ENCHANTS[w] = true end
+    healing spellpower runspeed allstats revelation]]):gmatch("%S+") do NAMED_ENCHANTS[w] = true end
 
 local function NamesEnchant(line)
     for _, w in ipairs(line.words) do
