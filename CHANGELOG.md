@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.9
+
+- Go button (Scroll of Liminal Passage) shows for anyone in your group who is somewhere else, whatever the wrong city kick and I travel settings are. Before, it stayed hidden unless the kick was off or that service had I travel on.
+- The scroll is also found in your bags by name, in case Forever gave it a different item ID than Season of Discovery.
+- /svc where says, for each group member who asked you for something, whether the Go button shows and why not.
+- Side list: Background opacity and Border opacity (Options, Side list & button, 0 to 100). At 0 only the rows and the title bar show.
+- Side list: Grow upward. The title bar moves to the bottom, the newest request sits just above it, and the list grows up. The resize grip moves to the top right corner.
+
 ## 0.7.8
 
 - Minimap button: the gold ring stays centred on the icon when a minimap button bar (EllesmereUI and others) resizes the button. It sat off to the bottom right before.

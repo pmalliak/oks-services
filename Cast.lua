@@ -81,27 +81,55 @@ end
 -- Scroll of Liminal Passage (Forever, mage): teleports you to a party member
 -- when you are both resting in an inn or city. Item 213548.
 local LIMINAL = 213548
+local LIMINAL_NAME = "scroll of liminal passage"
+
+-- Count by item ID first. If Forever gave the scroll another ID, find it in
+-- the bags by name and remember that ID.
+local function BagCount()
+    local C = C_Container
+    if not (C and C.GetContainerNumSlots and C.GetContainerItemInfo) then return 0 end
+    local total = 0
+    for bag = 0, 4 do
+        for slot = 1, C.GetContainerNumSlots(bag) or 0 do
+            local info = C.GetContainerItemInfo(bag, slot)
+            if info and info.itemID then
+                local link = info.hyperlink or ""
+                local nm = link:match("%[(.-)%]")
+                if info.itemID == LIMINAL or (nm and nm:lower() == LIMINAL_NAME) then
+                    LIMINAL = info.itemID
+                    total = total + (info.stackCount or 1)
+                end
+            end
+        end
+    end
+    return total
+end
 
 function ns.LiminalCount()
     local count = (C_Item and C_Item.GetItemCount) or GetItemCount
-    if not count then return 0 end
-    local ok, n = pcall(count, LIMINAL)
-    return ok and tonumber(n) or 0
+    local n = 0
+    if count then
+        local ok, v = pcall(count, LIMINAL)
+        n = ok and tonumber(v) or 0
+    end
+    if n <= 0 then
+        local ok, v = pcall(BagCount)
+        n = ok and tonumber(v) or 0
+    end
+    return n
 end
 
--- Whether to offer the scroll for this request: they are in your group, the
--- wrong city kick does not apply to them (off, or a recipe/service you travel for),
--- they are not where you are, and you have a scroll.
+-- Whether to offer the scroll for this request, and if not, why not (for
+-- /svc where): they are in your group, the game does not say they are where
+-- you are, and you have a scroll. If the wrong city kick applied to them they
+-- would be gone already, so anyone still in the group can get the button.
 function ns.LiminalFor(req)
-    if not req or not ns.InGroup(req.name) then return nil end
-    local db = ns.DB()
-    local travel = not db.wrongCityKick or ns.Travels(req)
-    if not travel then return nil end
+    if not req or not ns.InGroup(req.name) then return nil, "not in your group" end
     local unit = ns.UnitOf and ns.UnitOf(req)
-    if not unit then return nil end
-    if ns.SameZone and ns.SameZone(req) == true then return nil end
+    if not unit then return nil, "cannot find them in the group" end
+    if ns.SameZone and ns.SameZone(req) == true then return nil, "same place as you" end
     local n = ns.LiminalCount()
-    if n <= 0 then return nil end
+    if n <= 0 then return nil, "no Scroll of Liminal Passage in your bags" end
     return unit, n
 end
 

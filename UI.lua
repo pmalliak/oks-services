@@ -1099,6 +1099,18 @@ local function BuildOptionsPage(parent)
         function(v) if ns.SetTrackerLocked then ns.SetTrackerLocked(v) end end, "Also the lock icon in its title bar.")
     Field(look, "Line height (Lines view)", 50, function() return db.lineHeight or 30 end,
         function(v) if ns.SetLineHeight then ns.SetLineHeight(v) end end, "20 to 44. Default 30.")
+    Field(look, "Background opacity (%)", 50, function() return db.trackerBgAlpha or 80 end, function(v)
+        db.trackerBgAlpha = math.max(0, math.min(100, math.floor(tonumber(v) or 80)))
+        if ns.TrackerLook then ns.TrackerLook() end
+    end, "0 to 100. Default 80. At 0 only the rows and the title bar show.")
+    Field(look, "Border opacity (%)", 50, function() return db.trackerEdgeAlpha or 100 end, function(v)
+        db.trackerEdgeAlpha = math.max(0, math.min(100, math.floor(tonumber(v) or 100)))
+        if ns.TrackerLook then ns.TrackerLook() end
+    end, "0 to 100. Default 100. The thin line around the side list.")
+    Toggle(look, "Grow upward (title bar at the bottom)", function() return db.trackerGrowUp end, function(v)
+        db.trackerGrowUp = v and true or false
+        if ns.TrackerLook then ns.TrackerLook() end
+    end, "Newest request sits just above the title bar and the list grows up. Off: title bar on top, list grows down.")
     Sub(look, "OKS button")
     Toggle(look, "Show the OKS button", function() return not db.buttonHide end,
         function(v) if ns.ShowMinimapButton then ns.ShowMinimapButton(v) end end,

@@ -46,9 +46,8 @@ end
 
 local function BuildRow(i)
     local row = CreateFrame("Frame", nil, frame, S.TEMPLATE)
+    row.index = i
     row:SetHeight(ROW_H)
-    row:SetPoint("TOPLEFT", 4, -HEADER_H - 3 - (i - 1) * (ROW_H + ROW_GAP))
-    row:SetPoint("RIGHT", frame, "RIGHT", -4, 0)
     S.Flat(row)
     S.Edge(row, { 0.12, 0.125, 0.135, 1 })
     row:EnableMouse(true)
@@ -210,9 +209,64 @@ local function LayoutCompact()
     for i, row in ipairs(crows) do
         row:ClearAllPoints()
         row:SetHeight(CROW_H)
-        row:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -HEADER_H - 4 - (i - 1) * (CROW_H + CROW_GAP))
-        row:SetPoint("RIGHT", frame, "RIGHT", -4, 0)
         for _, b in ipairs({ row.remove, row.thanks, row.link, row.target, row.whisper, row.invite, row.greet }) do b:SetHeight(bh) end
+    end
+    if ns.TrackerLook then ns.TrackerLook() end
+end
+
+-- Growth direction: down = title bar on top, newest request under it. Up =
+-- title bar at the bottom, newest request just above it, the list grows up.
+local function Place(row, i, h, gap, pad)
+    row:ClearAllPoints()
+    if ns.DB().trackerGrowUp then
+        row:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 4, HEADER_H + pad + (i - 1) * (h + gap))
+    else
+        row:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -HEADER_H - pad - (i - 1) * (h + gap))
+    end
+    row:SetPoint("RIGHT", frame, "RIGHT", -4, 0)
+end
+
+-- Background and border see-through (Options, Side list), growth direction.
+-- Rows keep their own look, so with both at 0 only the rows and title bar show.
+function ns.TrackerLook()
+    if not frame then return end
+    local db = ns.DB()
+    local bg = math.max(0, math.min(100, tonumber(db.trackerBgAlpha) or 80)) / 100
+    local edge = math.max(0, math.min(100, tonumber(db.trackerEdgeAlpha) or 100)) / 100
+    frame:SetBackdropColor(0.03, 0.035, 0.04, bg)
+    local e = S.EDGE
+    frame:SetBackdropBorderColor(e[1], e[2], e[3], edge)
+    if frame.shadow then frame.shadow:SetAlpha(math.min(1, bg / 0.8)) end
+    local up = db.trackerGrowUp
+    local header = frame.header
+    if header then
+        header:ClearAllPoints()
+        header:SetPoint(up and "BOTTOMLEFT" or "TOPLEFT", 0, 0)
+        header:SetPoint(up and "BOTTOMRIGHT" or "TOPRIGHT", 0, 0)
+    end
+    for i, row in ipairs(rows) do Place(row, i, ROW_H, ROW_GAP, 3) end
+    for i, row in ipairs(crows) do Place(row, i, CROW_H, CROW_GAP, 4) end
+    if frame.more then
+        frame.more:ClearAllPoints()
+        frame.more:SetPoint(up and "TOPRIGHT" or "BOTTOMRIGHT", -22, up and -7 or 7)
+    end
+    if frame.empty then
+        frame.empty:ClearAllPoints()
+        if up then frame.empty:SetPoint("BOTTOMLEFT", 12, HEADER_H + 20)
+        else frame.empty:SetPoint("TOPLEFT", 12, -HEADER_H - 20) end
+        frame.empty:SetPoint("RIGHT", -12, 0)
+    end
+    if frame.grip then
+        local corner = up and "TOPRIGHT" or "BOTTOMRIGHT"
+        frame.grip:ClearAllPoints()
+        frame.grip:SetPoint(corner, -3, up and -3 or 3)
+        frame.grip.corner = corner
+        local tex = frame.grip:GetNormalTexture()
+        for _, t in ipairs({ tex, frame.grip:GetHighlightTexture(), frame.grip:GetPushedTexture() }) do
+            if t then
+                if up then t:SetTexCoord(0, 1, 1, 0) else t:SetTexCoord(0, 1, 0, 1) end
+            end
+        end
     end
 end
 
@@ -344,6 +398,7 @@ local function Build()
 
     -- Title bar like EllesmereUI's damage meter: dark bar, white title, grey icons.
     local header = CreateFrame("Frame", nil, frame, S.TEMPLATE)
+    frame.header = header
     header:SetPoint("TOPLEFT", 0, 0)
     header:SetPoint("TOPRIGHT", 0, 0)
     header:SetHeight(HEADER_H)
@@ -429,10 +484,11 @@ local function Build()
     grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
     grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-    grip:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOMRIGHT") end)
+    grip:SetScript("OnMouseDown", function(self) frame:StartSizing(self.corner or "BOTTOMRIGHT") end)
     grip:SetScript("OnMouseUp", function() frame:StopMovingOrSizing(); SavePlace() end)
     frame.grip = grip
     ns.SetTrackerLocked(ns.DB().trackerLocked)
+    ns.TrackerLook()
 
     frame:EnableMouseWheel(true)
     frame:SetScript("OnMouseWheel", function(_, d)
