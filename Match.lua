@@ -59,7 +59,7 @@ local QUALIFIER = {
     minor = true, lesser = true, greater = true, major = true, superior = true, excellent = true,
     mighty = true, advanced = true, power = true, enchant = true, the = true, of = true,
 }
-local RANK_WORD = { minor = true, lesser = true, greater = true, major = true, superior = true, excellent = true }
+local RANK_WORD = { minor = true, lesser = true, greater = true, major = true, superior = true, excellent = true, advanced = true }
 -- Effects that need the slot too: "agi" alone could be a cloak, boots or a weapon.
 local NEEDS_SLOT = {
     AGI = true, STR = true, STAM = true, INT = true, SPI = true, STATS = true, HEALTH = true,
@@ -360,7 +360,7 @@ function M.EnchantRules(name)
 end
 
 -- Ranks of the same enchant: "Minor Agility" < "Lesser" < plain < "Greater" ...
-local RANK = { minor = 1, lesser = 2, greater = 4, superior = 5, major = 6, excellent = 7, mighty = 7 }
+local RANK = { minor = 1, lesser = 2, greater = 4, advanced = 4, superior = 5, major = 6, excellent = 7, mighty = 7 }
 
 -- The family a recipe belongs to, and its rank in it. For enchants the family is
 -- slot plus effect ("cloak agility"); for crafted items the name without rank words.
