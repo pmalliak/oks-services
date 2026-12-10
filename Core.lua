@@ -889,7 +889,7 @@ function ns.CheckCity(req, tries)
     req.cityChecked = true
     ns.Debug("city check %s: %s via %s (%s)", req.name, same and "same" or "elsewhere", tostring(how), tostring(where))
     if same then return end
-    ns.Print("%s is not in your city (%s): kicking.", req.name, tostring(where))
+    ns.Print("%s is not in your city (%s): trying to kick.", req.name, tostring(where))
     local kick = (C_PartyInfo and C_PartyInfo.UninviteUnit) or UninviteUnit
     -- Kick by their party unit (party2...), which works with others in the group
     -- too; by name if we cannot find the unit. If the game blocks it (it can want a
@@ -908,6 +908,17 @@ function ns.CheckCity(req, tries)
     end
     if req.status ~= "Wrong city, kick" then req.status = kicked and "Wrong city" or "Wrong city, kick" end
     ns.Changed()
+    -- The game can drop a kick that no click started without any error (the
+    -- call returns fine, nothing happens). Look again: still here = click Kick.
+    C_Timer.After(2, function()
+        if not ns.InGroup(req.name) then return end
+        if req.status == "Wrong city, kick" and req.kickTold then return end
+        req.status = "Wrong city, kick"
+        req.kickTold = true
+        ns.Print("The game did not let the addon kick %s on its own: click Kick on their card (they got your whisper).", req.name)
+        if ns.PlayAlert then pcall(ns.PlayAlert) end
+        ns.Changed()
+    end)
 end
 
 -- Greet on join: once the wrong city check is done (so nobody is greeted and
@@ -1183,6 +1194,7 @@ local function OnBlocked(addon, func)
         local req = ns.kicking
         ns.kicking = nil
         req.status = "Wrong city, kick"
+        req.kickTold = true
         ns.Print("The game blocked the kick of %s: click Kick on their card (they got your whisper).", req.name)
         ns.Changed()
         return

@@ -315,9 +315,13 @@ local function HasLink(req)
     return false
 end
 
+-- From a click. By their party unit (party2...) when we can find it, which
+-- also works when the name has a realm or the game hides it; by name otherwise.
 local function Kick(req)
     local kick = (C_PartyInfo and C_PartyInfo.UninviteUnit) or UninviteUnit
-    if kick then pcall(kick, req.full) end
+    if not kick then return end
+    local unit = ns.UnitOf and ns.UnitOf(req)
+    if not (unit and pcall(kick, unit)) then pcall(kick, req.full) end
 end
 
 -- Thank you: whispers your thank-you line. Only ever called from a click, so

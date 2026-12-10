@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.10
+
+- Wrong city kick: the game can quietly refuse a kick that no click started, so the addon said "kicking" and nothing happened. Two seconds later it now looks again. If they are still in the group, their card says "Wrong city, kick", you get a chat line and the alert sound, and one click on Kick removes them.
+- The Kick button kicks by their party slot first (then by name), so a name with a realm or a hidden name no longer stops it.
+
 ## 0.7.9
 
 - Go button (Scroll of Liminal Passage) shows for anyone in your group who is somewhere else, whatever the wrong city kick and I travel settings are. Before, it stayed hidden unless the kick was off or that service had I travel on.
