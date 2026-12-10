@@ -4,6 +4,7 @@
 
 - Link button: a click whispers the matched recipe link at once. Shift-click puts the link and your line for their service in the chat box, so you can change it and press Enter.
 - Link* (with a star) means the request could mean other ranks or recipes: right-click it for the menu (pick one, all of them, or edit in the chat box). Before, a click opened that menu.
+- Shift-click when they are in your group goes to party chat (raid chat in a raid): on Link the chat box starts with /p, and Whisper opens the same menu of lines but says them in party chat.
 
 ## 0.7.10
 

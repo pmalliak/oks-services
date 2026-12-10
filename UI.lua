@@ -134,37 +134,54 @@ end
 
 local Send
 
+-- Shift held and they are in your group: party (or raid) chat instead of a
+-- whisper. Returns the chat type and the slash prefix for the chat box.
+local function Channel(req)
+    if IsShiftKeyDown and IsShiftKeyDown() and ns.InGroup(req.name) then
+        local raid = IsInRaid and IsInRaid()
+        return raid and "RAID" or "PARTY", raid and "/ra " or "/p "
+    end
+    return "WHISPER", "/w " .. req.full .. " "
+end
+
 -- The Whisper button: a menu of lines to send with one click (the line for
 -- their service, then your quick replies), or type your own in the chat box.
+-- Shift-click when they are in your group: the same menu, said in party chat.
 local function Whisper(req, owner)
     local line, what = ServiceLine(req)
+    local chan, prefix = Channel(req)
     if not (MenuUtil and MenuUtil.CreateContextMenu and owner) then
-        if ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. req.full .. " " .. line) end
+        if ChatFrame_OpenChat then ChatFrame_OpenChat(prefix .. line) end
         return
     end
     MenuUtil.CreateContextMenu(owner, function(_, root)
-        root:CreateTitle("Whisper " .. req.name)
+        root:CreateTitle(chan == "WHISPER" and ("Whisper " .. req.name) or (chan == "RAID" and "Say in raid" or "Say in party"))
         local seen = {}
         local function Add(text)
             if text == "" or seen[text] then return end
             seen[text] = true
-            root:CreateButton(text, function() Send(req, text) end)
+            root:CreateButton(text, function() Send(req, text, chan) end)
         end
         Add(line)
         for _, q in ipairs(ns.QuickReplies()) do Add(Fill(q, req, what)) end
         root:CreateDivider()
         root:CreateButton("|cff999999Type my own...|r", function()
-            if ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. req.full .. " ") end
+            if ChatFrame_OpenChat then ChatFrame_OpenChat(prefix) end
         end)
     end)
 end
 
--- Sends a whisper from your click; if the game refuses, it goes in the chat box.
-function Send(req, msg)
+-- Sends a whisper (or party/raid line) from your click; if the game refuses,
+-- it goes in the chat box.
+function Send(req, msg, chan)
     if not msg or msg == "" then return end
+    chan = chan or "WHISPER"
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-    local ok = send and pcall(send, msg, "WHISPER", nil, req.full)
-    if not ok and ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. req.full .. " " .. msg) end
+    local ok = send and pcall(send, msg, chan, nil, chan == "WHISPER" and req.full or nil)
+    if not ok and ChatFrame_OpenChat then
+        local prefix = chan == "WHISPER" and ("/w " .. req.full .. " ") or (chan == "RAID" and "/ra " or "/p ")
+        ChatFrame_OpenChat(prefix .. msg)
+    end
 end
 
 -- Greet: whispers, or says it in party/raid chat when that switch is on and
@@ -309,8 +326,9 @@ local function LinkToChat(req, cands)
     end
     if #parts == 0 then return end
     local text = table.concat(parts, " ") .. " " .. (ServiceLine(req) or "")
-    if ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. req.full .. " " .. text)
-    elseif ChatFrameUtil and ChatFrameUtil.OpenChat then ChatFrameUtil.OpenChat("/w " .. req.full .. " " .. text) end
+    local _, prefix = Channel(req)
+    if ChatFrame_OpenChat then ChatFrame_OpenChat(prefix .. text)
+    elseif ChatFrameUtil and ChatFrameUtil.OpenChat then ChatFrameUtil.OpenChat(prefix .. text) end
 end
 
 -- Click: whispers the matched link at once. Shift-click: link plus your line in
@@ -412,7 +430,7 @@ local function BuildRequestRow(page, i)
     row.link = Button(row, "Link", 40, function(self, button) if row.req then Link(row.req, self, button) end end)
     row.link:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.link:SetPoint("RIGHT", row.thanks, "LEFT", -2, 0)
-    Tooltip(row.link, "Link / Trade / Portal", "Recipes: click whispers the matched link. Shift-click puts the link and your line for their service in the chat box, to edit and send with Enter. Link* means there are other ranks or recipes: right-click to pick. Water and food: opens a trade. Portals you have: casts the portal.")
+    Tooltip(row.link, "Link / Trade / Portal", "Recipes: click whispers the matched link. Shift-click puts the link and your line for their service in the chat box, to edit and send with Enter (in party chat when they are in your group). Link* means there are other ranks or recipes: right-click to pick. Water and food: opens a trade. Portals you have: casts the portal.")
     row.target = Button(row, "Target", 46, function() ns.TargetBlocked() end)
     row.target:SetPoint("RIGHT", row.link, "LEFT", -2, 0)
     Tooltip(row.target, "Target", "Targets this player (out of combat).")
