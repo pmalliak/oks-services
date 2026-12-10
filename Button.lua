@@ -146,6 +146,20 @@ function ns.BuildMinimap()
     ring:SetPoint("TOPLEFT")
     ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
     button.round = round
+    -- Minimap button bars (EllesmereUI and others) resize the button: keep the
+    -- ring, background and icon centred and scaled with it. The ring texture's
+    -- circle sits 15.5 px in from its top left corner at the normal 31 px.
+    local function FitRound(w)
+        local k = (tonumber(w) or 31) / 31
+        if k <= 0 then return end
+        ring:SetSize(50 * k, 50 * k)
+        ring:ClearAllPoints()
+        ring:SetPoint("TOPLEFT", button, "CENTER", -15.5 * k, 15.5 * k)
+        bg:SetSize(24 * k, 24 * k)
+        ricon:SetSize(18 * k, 18 * k)
+    end
+    button:HookScript("OnSizeChanged", function(_, w) FitRound(w) end)
+    FitRound(31)
     button.roundHl = button:CreateTexture(nil, "HIGHLIGHT")
     button.roundHl:SetAllPoints()
     button.roundHl:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")

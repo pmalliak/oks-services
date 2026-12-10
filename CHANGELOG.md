@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.8
+
+- Minimap button: the gold ring stays centred on the icon when a minimap button bar (EllesmereUI and others) resizes the button. It sat off to the bottom right before.
+
 ## 0.7.7
 
 - People buying a recipe are skipped: "WTB [Formula: Enchant Weapon - Crusader]" is someone who wants the recipe scroll, not the enchant. A Formula or Pattern link only counts as an enchant or tailoring ask when the line also asks for the work ("LF enchant [Formula: ...]", "who can make [Pattern: ...]").
