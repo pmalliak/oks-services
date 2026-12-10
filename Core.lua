@@ -844,6 +844,11 @@ function ns.WhereReport()
             local nm = Clean(raw) or (unit .. ((raw ~= nil and issecretvalue and issecretvalue(raw)) and " (name hidden)" or ""))
             local same, how, where = ns.SameZone({ name = nm, full = nm })
             ns.Print("%s: %s (%s, %s)", nm, same == nil and "unknown" or (same and "same place" or "elsewhere"), tostring(how), tostring(where or "-"))
+            local req = ns.FindRequest(nm)
+            if req and ns.LiminalFor then
+                local u, why = ns.LiminalFor(req)
+                ns.Print("  Go button: %s", u and ("shown (" .. tostring(why) .. " scrolls)") or ("hidden, " .. tostring(why)))
+            end
         end
     end
     if not any then ns.Print("Nobody in your group.") end
