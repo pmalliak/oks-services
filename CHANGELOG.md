@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.16
+
+- Link shift-click sends the link together with your line for their service right away (party chat when they are in your group), instead of opening the chat box. "Edit in chat box" in the Link* right-click menu still lets you change it first.
+
 ## 0.7.15
 
 - Chat about a service is no longer listed as a request. A line that talks about bots ("they have bots that invite anyone that types enchant") is skipped, and so is a single question that opens with what, why or how and has no clear ask in it ("what is an enchanting bot check?"). "How much for an enchant?" and lines with LF, need or WTB still count.
