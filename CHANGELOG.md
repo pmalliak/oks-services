@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.15
+
+- Chat about a service is no longer listed as a request. A line that talks about bots ("they have bots that invite anyone that types enchant") is skipped, and so is a single question that opens with what, why or how and has no clear ask in it ("what is an enchanting bot check?"). "How much for an enchant?" and lines with LF, need or WTB still count.
+
 ## 0.7.14
 
 - "Advanced" is a rank word: "LF advanced skinning on gloves" no longer matches your Gloves - Skinning. Advanced Mining, Herbalism or Skinning still matches when you have that recipe.

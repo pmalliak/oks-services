@@ -1,0 +1,38 @@
+# Chat lines that must or must not become requests. Needs: pip install lupa. Run: python3 tests/test_chatter.py
+import lupa.lua51 as lupa, sys
+L = lupa.LuaRuntime()
+src = open(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), '..', 'Match.lua')).read()
+L.execute('strtrim=function(s) return (s:gsub("^%s+",""):gsub("%s+$","")) end; ns = {}; issecretvalue=function() return false end')
+f, _ = L.eval('function(src) local c, e = loadstring(src); return c or error(e), 0 end')(src)
+f('OKSServices', L.eval('ns'))
+L.execute('''
+ns.Match.SetWords("lf, looking for, wtb, need, needs, needed, anyone, anybody, someone, somebody, pls, plz, please, buy, buying, want, sell me, can i get, can someone, can anyone", "")
+svc = { enchAny = true, tailorAny = true, water = true, food = true,
+  portal = { cities = { Ironforge = true, Stormwind = true, Darnassus = true }, anyCity = true },
+  recipes = {}, custom = {} }
+function check(t)
+  local line = ns.Match.Read(t)
+  if ns.Match.Ignored(line) then return "IGNORED" end
+  if not ns.Match.Asking(line) then return "no ask" end
+  local f = ns.Match.Find(line, svc); local o = {}
+  for _, x in ipairs(f) do o[#o+1] = x.label end
+  return #o > 0 and table.concat(o, ", ") or "none"
+end''')
+cases = [("what is an enchanting bot check?", False),
+ ("yeah. they have bots that invite anyone that types enchant", False),
+ ("yeah. they have bots that invite anyone that types...", False),
+ ("why is enchanting so expensive?", False),
+ ("how does enchanting work", False),
+ ("LF enchanter", True), ("anyone enchanting?", True), ("need enchanter pls", True),
+ ("how much for an enchanter? lf enchanter", True),
+ ("how much for enchant?", True), ("any enchanter around?", True),
+ ("what enchanter can do this? need one", True),
+ ("how do i get to IF? any mage port pls", True),
+ ("LF portal to IF", True), ("WTB water", True), ("LF tailor", True),
+ ("whats up, anyone have water?", True)]
+bad=0
+for t, want in cases:
+    r = L.eval('check')(t); got = r not in ("IGNORED","no ask","none")
+    flag = "ok " if got==want else "BAD"; bad += got!=want
+    print(flag, repr(t), "->", r)
+sys.exit(1 if bad else 0)

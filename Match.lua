@@ -495,9 +495,36 @@ local function EnchantAd(line)
 end
 M.EnchantAd = EnchantAd
 
+-- Talk about a service, not an ask for one: "what is an enchanting bot
+-- check?", "they have bots that invite anyone that types enchant".
+local BOT_WORD = { bot = true, bots = true, botting = true, botter = true, botters = true, boting = true }
+local QUESTION_OPENER = { what = true, whats = true, wat = true, wut = true, why = true, how = true,
+    hows = true, whys = true }
+local PRICE_WORD = { much = true, many = true, cost = true, costs = true, price = true, prices = true,
+    charge = true, charging = true, gold = true, tip = true, g = true }
+local function Chatter(line)
+    -- A link names exactly what they want made: always an ask.
+    if next(line.spells) or next(line.items) then return false end
+    -- Bots come up when people talk about chat, never when they ask for a service.
+    for _, w in ipairs(line.words) do if BOT_WORD[w] then return true end end
+    -- One sentence that opens with "what/why/how" and has no clear ask in it
+    -- is a question about the service ("what is enchanting good for?").
+    -- "How much for crusader?" asks for a price, so it stays.
+    if QUESTION_OPENER[line.words[1] or ""] then
+        local body = line.plain:gsub("^%s+", ""):gsub("[%s%p]+$", "")
+        if body:find("[%?%!%.,;]%s*%S") then return false end
+        for _, w in ipairs(line.words) do if PRICE_WORD[w] then return false end end
+        if M.SureAsk(line) then return false end
+        return true
+    end
+    return false
+end
+M.Chatter = Chatter
+
 function M.Ignored(line)
     if line.buysRecipe then return true end
     return HasWordOrPhrase(line, ignoreWords) ~= nil or GroupAd(line) or MenuAd(line) or OfferAd(line) or EnchantAd(line)
+        or Chatter(line)
 end
 
 -- A clear ask: "LF", "need", "WTB", "looking for", "can someone"... or a
