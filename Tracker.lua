@@ -86,7 +86,7 @@ local function BuildRow(i)
     row.whisper = Btn(row, "Whisper", 60, function(self) if row.req then ns.UI.Whisper(row.req, self) end end,
         "Menu of whisper lines: your line for their service and your quick replies, sent with one click. Shift-click when they are in your group: the same lines in party chat.")
     row.link = Btn(row, "Link", 50, function(self, button) if row.req then ns.UI.Link(row.req, self, button) end end,
-        "Recipes: click whispers the link, shift-click puts the link and your line in the chat box to edit (party chat once they are in your group), right-click on Link* picks another rank. Water and food: opens a trade. Portals you have: casts the portal.")
+        "Recipes: click whispers the link, shift-click sends the link with your line (party chat once they are in your group), right-click on Link* picks another rank. Water and food: opens a trade. Portals you have: casts the portal.")
     row.link:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.thanks = Btn(row, "Thanks", 60, function() if row.req then ns.UI.Thank(row.req) end end,
         "Whispers your thank-you line (set it in Options). Shift-click: also removes them from the group.")
@@ -161,7 +161,7 @@ local function BuildCompactRow(i)
     row.remove:SetPoint("RIGHT", -5, 0)
     row.thanks = B("Thanks", 52, function() if row.req then ns.UI.Thank(row.req) end end, "Whispers your thank-you line. Shift-click: also removes them from the group.")
     row.thanks:SetPoint("RIGHT", row.remove, "LEFT", -3, 0)
-    row.link = B("Link", 36, function(self, button) if row.req then ns.UI.Link(row.req, self, button) end end, "Recipes: click whispers the link, shift-click puts the link and your line in the chat box to edit (party chat once they are in your group), right-click on Link* picks another rank. Water and food: opens a trade. Portals you have: casts the portal.")
+    row.link = B("Link", 36, function(self, button) if row.req then ns.UI.Link(row.req, self, button) end end, "Recipes: click whispers the link, shift-click sends the link with your line (party chat once they are in your group), right-click on Link* picks another rank. Water and food: opens a trade. Portals you have: casts the portal.")
     row.link:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.link:SetPoint("RIGHT", row.thanks, "LEFT", -3, 0)
     row.whisper = B("W", 26, function(self) if row.req then ns.UI.Whisper(row.req, self) end end, "Menu of whisper lines: your line for their service and your quick replies. Shift-click when they are in your group: party chat.")
