@@ -331,9 +331,8 @@ local function LinkToChat(req, cands)
     elseif ChatFrameUtil and ChatFrameUtil.OpenChat then ChatFrameUtil.OpenChat(prefix .. text) end
 end
 
--- Shift-click: sends the links with your line for their service right away
--- (party chat when they are in your group). Too long for one line: the
--- links go first, then the line.
+-- Click: sends the links with your line for their service right away
+-- (a whisper). Too long for one line: the links go first, then the line.
 local function LinkWithLine(req, cands)
     local parts = {}
     for _, c in ipairs(cands) do
@@ -349,17 +348,17 @@ local function LinkWithLine(req, cands)
     Send(req, line, chan)
 end
 
--- Click: whispers the matched link at once. Shift-click: link plus your line in
--- the chat box to edit. Right-click (when the label reads Link*): pick another
--- rank or recipe, or all of them.
+-- Click: the matched link with your line. Shift-click: just the link.
+-- Right-click (when the label reads Link*): pick another rank or recipe, all
+-- of them, or edit in the chat box.
 local function Link(req, owner, button)
     if WantsTrade(req) then return Trade(req) end
     local cands = Candidates(req)
     if #cands == 0 then return end
     local menu = button == "RightButton" and #cands > 1 and MenuUtil and MenuUtil.CreateContextMenu and owner
     if not menu then
-        if IsShiftKeyDown and IsShiftKeyDown() then return LinkWithLine(req, Picks(cands)) end
-        return SendLinks(req, Picks(cands))
+        if IsShiftKeyDown and IsShiftKeyDown() then return SendLinks(req, Picks(cands)) end
+        return LinkWithLine(req, Picks(cands))
     end
     MenuUtil.CreateContextMenu(owner, function(_, root)
         root:CreateTitle("Link to " .. req.name)
@@ -367,7 +366,7 @@ local function Link(req, owner, button)
             local label = (c.name or "?"):gsub("^Enchant ", "")
             if c.matched then label = label .. "  |cffffd100(matched)|r" end
             root:CreateButton(label, function()
-                if IsShiftKeyDown and IsShiftKeyDown() then LinkWithLine(req, { c }) else SendLinks(req, { c }) end
+                if IsShiftKeyDown and IsShiftKeyDown() then SendLinks(req, { c }) else LinkWithLine(req, { c }) end
             end)
         end
         root:CreateDivider()
@@ -449,7 +448,7 @@ local function BuildRequestRow(page, i)
     row.link = Button(row, "Link", 40, function(self, button) if row.req then Link(row.req, self, button) end end)
     row.link:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.link:SetPoint("RIGHT", row.thanks, "LEFT", -2, 0)
-    Tooltip(row.link, "Link / Trade / Portal", "Recipes: click whispers the matched link. Shift-click sends the link with your line for their service (in party chat when they are in your group). Link* means there are other ranks or recipes: right-click to pick. Water and food: opens a trade. Portals you have: casts the portal.")
+    Tooltip(row.link, "Link / Trade / Portal", "Recipes: click whispers the matched link with your line for their service. Shift-click whispers just the link. Link* means there are other ranks or recipes: right-click to pick. Water and food: opens a trade. Portals you have: casts the portal.")
     row.target = Button(row, "Target", 46, function() ns.TargetBlocked() end)
     row.target:SetPoint("RIGHT", row.link, "LEFT", -2, 0)
     Tooltip(row.target, "Target", "Targets this player (out of combat).")

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.17
+
+- Link button swapped: a click whispers the link together with your line for their service, shift-click whispers just the link.
+
 ## 0.7.16
 
 - Link shift-click sends the link together with your line for their service right away (party chat when they are in your group), instead of opening the chat box. "Edit in chat box" in the Link* right-click menu still lets you change it first.
