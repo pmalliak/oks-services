@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.18
+
+- Rank words with a typo ("leser", "greter", "superor") now read as that rank, so "WTB leser agility for two hand" no longer matches your plain 2H Weapon - Agility.
+
 ## 0.7.17
 
 - Link button swapped: a click whispers the link together with your line for their service, shift-click whispers just the link.
