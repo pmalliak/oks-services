@@ -35,4 +35,12 @@ for t, want in cases:
     r = L.eval('check')(t); got = r not in ("IGNORED","no ask","none")
     flag = "ok " if got==want else "BAD"; bad += got!=want
     print(flag, repr(t), "->", r)
+# Rank words with typos read as the rank ("leser" = lesser), so a plain recipe is too weak/strong.
+too = L.eval('function(t, rank) return ns.Match.TooStrong(ns.Match.Read(t), { group = "enchanting", rank = rank }) end')
+for t, rank, want in [("WTB Leser agility for two hand", 3, True), ("WTB lesser agility 2h", 3, True),
+                      ("WTB agility for two hand", 3, False), ("LF greter agility 2h", 3, True),
+                      ("LF leser agility 2h", 2, False), ("need superor stamina", 3, True),
+                      ("need agility on 2h lesson", 3, False)]:
+    got = too(t, rank); flag = "ok " if got == want else "BAD"; bad += got != want
+    print(flag, "too strong", repr(t), rank, "->", got)
 sys.exit(1 if bad else 0)

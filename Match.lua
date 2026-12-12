@@ -164,6 +164,23 @@ local function Unslip(w)
     return hit or w
 end
 
+-- Rank words with a typo ("leser", "greter", "superor", "minr" is too short)
+-- read as the rank, so a lesser ask is not taken for the normal recipe.
+local RANK_FUZZY = { "minor", "lesser", "greater", "major", "superior", "excellent", "advanced", "mighty" }
+local rankCache = {}
+local function UnslipRank(w)
+    if #w < 5 or w:find("%d") or RANK_WORD[w] then return w end
+    local hit = rankCache[w]
+    if hit == nil then
+        hit = false
+        for _, target in ipairs(RANK_FUZZY) do
+            if target:byte(1) == w:byte(1) and OneSlip(w, target) then hit = target break end
+        end
+        rankCache[w] = hit
+    end
+    return hit or w
+end
+
 -- Reading a line ----------------------------------------------------------
 
 -- Turns a chat line into plain lowercased words, and collects the item and
@@ -208,7 +225,7 @@ function M.Read(text)
     for w in low:gmatch("[%w']+") do
         w = w:gsub("'", "")
         if w ~= "" then
-            if not CANON[w] and not cityByWord[w] then w = Unslip(w) end
+            if not CANON[w] and not cityByWord[w] then w = UnslipRank(Unslip(w)) end
             words[#words + 1] = w
             canon[#canon + 1] = CANON[w] or w
         end
