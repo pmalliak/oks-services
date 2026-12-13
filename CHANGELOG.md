@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.19
+
+- A number in the request must be the number your enchant gives. "+7 agility on bracer" no longer matches your +9 or +3 agility (before, only a bigger number than yours was skipped). Prices such as "5g" or "5 gold" are not read as the enchant number.
+
 ## 0.7.18
 
 - Rank words with a typo ("leser", "greter", "superor") now read as that rank, so "WTB leser agility for two hand" no longer matches your plain 2H Weapon - Agility.

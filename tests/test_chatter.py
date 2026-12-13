@@ -43,4 +43,15 @@ for t, rank, want in [("WTB Leser agility for two hand", 3, True), ("WTB lesser 
                       ("need agility on 2h lesson", 3, False)]:
     got = too(t, rank); flag = "ok " if got == want else "BAD"; bad += got != want
     print(flag, "too strong", repr(t), rank, "->", got)
+# A number next to the effect must be the recipe's own amount.
+amt = L.eval('function(t, a) return ns.Match.TooStrong(ns.Match.Read(t), { group = "enchanting", amount = a, effect = { AGI = true } }) end')
+eff = L.eval('function(t) local l = ns.Match.Read(t); local o = {}; for i, c in ipairs(l.canon) do o[#o+1] = c end; return table.concat(o, " ") end')
+print(eff("Does any enchanter know +7 agility enchant on bracer"))
+for t, a, want in [("Does any enchanter know +7 agility enchant on bracer", 9, True),
+                   ("Does any enchanter know +7 agility enchant on bracer", 3, True),
+                   ("Does any enchanter know +7 agility enchant on bracer", 7, False),
+                   ("LF agility on bracer", 9, False), ("LF 9 agi bracer", 9, False),
+                   ("LF agility bracer 5 gold tip", 9, False), ("LF +7 or +9 agi bracer", 9, False)]:
+    got = amt(t, a); flag = "ok " if got == want else "BAD"; bad += got != want
+    print(flag, "amount", repr(t), a, "->", got)
 sys.exit(1 if bad else 0)
