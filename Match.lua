@@ -644,9 +644,9 @@ function M.IsSlot(t)
     return false
 end
 
--- True when the line asks for more than this enchant gives: a higher rank word
--- ("greater agility" when you know plain Agility) or a bigger number next to
--- the effect ("+7 agility" when yours gives 5).
+-- True when the line asks for another enchant than this one: a different rank
+-- word ("greater agility" when you know plain Agility) or a different number
+-- next to the effect ("+7 agility" when yours gives 9 or 5).
 local function TooStrong(line, r)
     if r.group ~= "enchanting" then return false end
     -- A rank word asks for that rank: "lesser healing power" is not your
@@ -661,16 +661,24 @@ local function TooStrong(line, r)
         end
         if named and not same then return true end
     end
+    -- A number next to the effect asks for exactly that enchant: "+7 agility"
+    -- is neither your +9 nor your +3. Prices ("5g", "5 gold") do not count.
     if r.amount and r.effect then
-        local canon = line.canon
-        for i, w in ipairs(line.words) do
+        local canon, words = line.canon, line.words
+        local other = false
+        for i, w in ipairs(words) do
             local n = tonumber(w)
-            if n and n > r.amount and n < 1000 then
+            local nxt = words[i + 1]
+            if n and n > 0 and n < 1000 and not (nxt == "g" or nxt == "gold" or nxt == "s" or nxt == "silver") then
                 for d = -2, 2 do
-                    if d ~= 0 and r.effect[canon[i + d] or ""] then return true end
+                    if d ~= 0 and r.effect[canon[i + d] or ""] then
+                        if n == r.amount then return false end
+                        other = true
+                    end
                 end
             end
         end
+        if other then return true end
     end
     return false
 end
