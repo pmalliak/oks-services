@@ -136,7 +136,18 @@ local Send
 
 -- Shift held and they are in your group: party (or raid) chat instead of a
 -- whisper. Returns the chat type and the slash prefix for the chat box.
-local function Channel(req)
+-- They are the only other player in your party (not a raid)
+local function OnlyThem(req)
+    if not (IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid()) then return false end
+    local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+    -- names with a realm (or hidden ones) can miss by name, so also by unit
+    return n == 2 and ((UnitInParty and UnitInParty(req.name)) or (ns.UnitOf and ns.UnitOf(req))) and true or false
+end
+
+-- `link`: the Link button, which goes to party chat when they are the only other
+-- player in your party (switch in Options, Messages)
+local function Channel(req, link)
+    if link and ns.DB().linkParty ~= false and OnlyThem(req) then return "PARTY", "/p " end
     if IsShiftKeyDown and IsShiftKeyDown() and ns.InGroup(req.name) then
         local raid = IsInRaid and IsInRaid()
         return raid and "RAID" or "PARTY", raid and "/ra " or "/p "
@@ -268,11 +279,12 @@ local function SendLinks(req, cands)
     end
     if cur == "" and #msgs == 0 then return end
     if cur ~= "" then msgs[#msgs + 1] = cur end
+    local chan, prefix = Channel(req, true)
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
     for _, m in ipairs(msgs) do
-        local ok = send and pcall(send, m, "WHISPER", nil, req.full)
+        local ok = send and pcall(send, m, chan, nil, chan == "WHISPER" and req.full or nil)
         if not ok then
-            if ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. req.full .. " " .. m) end
+            if ChatFrame_OpenChat then ChatFrame_OpenChat(prefix .. m) end
             return
         end
     end
@@ -326,7 +338,7 @@ local function LinkToChat(req, cands)
     end
     if #parts == 0 then return end
     local text = table.concat(parts, " ") .. " " .. (ServiceLine(req) or "")
-    local _, prefix = Channel(req)
+    local _, prefix = Channel(req, true)
     if ChatFrame_OpenChat then ChatFrame_OpenChat(prefix .. text)
     elseif ChatFrameUtil and ChatFrameUtil.OpenChat then ChatFrameUtil.OpenChat(prefix .. text) end
 end
@@ -341,7 +353,7 @@ local function LinkWithLine(req, cands)
     end
     if #parts == 0 then return end
     local links, line = table.concat(parts, " "), (ServiceLine(req) or "")
-    local chan = Channel(req)
+    local chan = Channel(req, true)
     if line == "" then return Send(req, links, chan) end
     if #links + 1 + #line <= 255 then return Send(req, links .. " " .. line, chan) end
     Send(req, links, chan)
@@ -448,7 +460,7 @@ local function BuildRequestRow(page, i)
     row.link = Button(row, "Link", 40, function(self, button) if row.req then Link(row.req, self, button) end end)
     row.link:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.link:SetPoint("RIGHT", row.thanks, "LEFT", -2, 0)
-    Tooltip(row.link, "Link / Trade / Portal", "Recipes: click whispers the matched link with your line for their service. Shift-click whispers just the link. Link* means there are other ranks or recipes: right-click to pick. Water and food: opens a trade. Portals you have: casts the portal.")
+    Tooltip(row.link, "Link / Trade / Portal", "Recipes: click whispers the matched link with your line for their service (party chat when they are the only one in your party). Shift-click sends just the link. Link* means there are other ranks or recipes: right-click to pick. Water and food: opens a trade. Portals you have: casts the portal.")
     row.target = Button(row, "Target", 46, function() ns.TargetBlocked() end)
     row.target:SetPoint("RIGHT", row.link, "LEFT", -2, 0)
     Tooltip(row.target, "Target", "Targets this player (out of combat).")
@@ -1115,6 +1127,7 @@ local function BuildOptionsPage(parent)
     Toggle(msg, "Greet automatically when they join (hides the Hi button)", function() return db.greetOnJoin end, function(v) db.greetOnJoin = v; ns.Changed() end)
     Toggle(msg, "/svc ad posts your advert in Trade (off: as a yell)", function() return db.advertTrade end, function(v) db.advertTrade = v end)
     Toggle(msg, "Greet in party chat (once they joined)", function() return db.greetParty end, function(v) db.greetParty = v end)
+    Toggle(msg, "Links in party chat when they are the only one in my party", function() return db.linkParty ~= false end, function(v) db.linkParty = v end)
     Note(msg, "Adverts: write {ench} or {tailor} for your clickable [Enchanting] or [Tailoring] link (open that profession window once so it is saved). You can also shift-click any link into the box while you type in it.")
     local adE = Field(msg, "Advert: enchanting", 300, function() return db.yellEnch end, function(v) db.yellEnch = v end, "Advert button, Enchanting. {ench} = your [Enchanting] link. Macros: /svc trade ench, /svc yell ench")
     local adP = Field(msg, "Advert: portals & water", 300, function() return db.yellPort end, function(v) db.yellPort = v end, "Advert button, Portals and water. Macros: /svc trade port, /svc yell port")
