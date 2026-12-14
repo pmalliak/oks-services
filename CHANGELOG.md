@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.20
+
+- Link button: when the player is the only other one in your party, the link goes to party chat instead of a whisper. Switch in Options, Messages.
+
 ## 0.7.19
 
 - A number in the request must be the number your enchant gives. "+7 agility on bracer" no longer matches your +9 or +3 agility (before, only a bigger number than yours was skipped). Prices such as "5g" or "5 gold" are not read as the enchant number.
