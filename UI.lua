@@ -140,7 +140,8 @@ local Send
 local function OnlyThem(req)
     if not (IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid()) then return false end
     local n = GetNumGroupMembers and GetNumGroupMembers() or 0
-    return n == 2 and UnitInParty and UnitInParty(req.name) and true or false
+    -- names with a realm (or hidden ones) can miss by name, so also by unit
+    return n == 2 and ((UnitInParty and UnitInParty(req.name)) or (ns.UnitOf and ns.UnitOf(req))) and true or false
 end
 
 -- `link`: the Link button, which goes to party chat when they are the only other
@@ -337,7 +338,7 @@ local function LinkToChat(req, cands)
     end
     if #parts == 0 then return end
     local text = table.concat(parts, " ") .. " " .. (ServiceLine(req) or "")
-    local _, prefix = Channel(req)
+    local _, prefix = Channel(req, true)
     if ChatFrame_OpenChat then ChatFrame_OpenChat(prefix .. text)
     elseif ChatFrameUtil and ChatFrameUtil.OpenChat then ChatFrameUtil.OpenChat(prefix .. text) end
 end
@@ -459,7 +460,7 @@ local function BuildRequestRow(page, i)
     row.link = Button(row, "Link", 40, function(self, button) if row.req then Link(row.req, self, button) end end)
     row.link:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.link:SetPoint("RIGHT", row.thanks, "LEFT", -2, 0)
-    Tooltip(row.link, "Link / Trade / Portal", "Recipes: click whispers the matched link with your line for their service. Shift-click whispers just the link. Link* means there are other ranks or recipes: right-click to pick. Water and food: opens a trade. Portals you have: casts the portal.")
+    Tooltip(row.link, "Link / Trade / Portal", "Recipes: click whispers the matched link with your line for their service (party chat when they are the only one in your party). Shift-click sends just the link. Link* means there are other ranks or recipes: right-click to pick. Water and food: opens a trade. Portals you have: casts the portal.")
     row.target = Button(row, "Target", 46, function() ns.TargetBlocked() end)
     row.target:SetPoint("RIGHT", row.link, "LEFT", -2, 0)
     Tooltip(row.target, "Target", "Targets this player (out of combat).")
