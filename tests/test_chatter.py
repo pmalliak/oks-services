@@ -54,4 +54,15 @@ for t, a, want in [("Does any enchanter know +7 agility enchant on bracer", 9, T
                    ("LF agility bracer 5 gold tip", 9, False), ("LF +7 or +9 agi bracer", 9, False)]:
     got = amt(t, a); flag = "ok " if got == want else "BAD"; bad += got != want
     print(flag, "amount", repr(t), a, "->", got)
+# Several slots named: an effect goes with its own slot.
+L.execute("""
+local rules = ns.Match.EnchantRules("Enchant Bracer - Greater Spellpower")
+svc2 = { recipes = { { id = 1, group = "enchanting", label = "Bracer SP", rules = rules } }, custom = {} }
+function slots(t) return #ns.Match.Find(ns.Match.Read(t), svc2) > 0 end""")
+for t, want in [("If enchanter with Enchant Weapon - Spell Power and Bracer - Stamina pst", False),
+                ("wtb spellpower on weapon and agility on bracer", False),
+                ("LF spellpower bracer", True), ("LF weapon crusader and bracer spellpower", True),
+                ("WTB spellpower on bracer and weapon", True), ("WTB agility on boots and spellpower on bracer", True)]:
+    got = L.eval('slots')(t); flag = "ok " if got == want else "BAD"; bad += got != want
+    print(flag, "slots", repr(t), "->", got)
 sys.exit(1 if bad else 0)

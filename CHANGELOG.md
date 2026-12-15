@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.22
+
+- A request naming several slots no longer matches an effect on the wrong slot: "Enchant Weapon - Spell Power and Bracer - Stamina" does not match your Bracer - Spellpower. "Healing on neck and wrist" still matches both.
+
 ## 0.7.21
 
 - Side list: the icon left of the title is gone, so the title bar has more room.

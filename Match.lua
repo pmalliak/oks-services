@@ -303,6 +303,59 @@ function M.RulesFromText(text)
     return rules
 end
 
+-- A line naming several slots: true when this rule's effect clearly goes with
+-- another slot. "Weapon - Spell Power and Bracer - Stamina" (slot first) does
+-- not ask for spell power on bracer; "healing on neck and wrist and insight on
+-- weapon" (effect first) asks for healing on both neck and wrist. When the
+-- order is unclear it answers false.
+local SLOT_SET
+local function BoundElsewhere(line, rule)
+    if not SLOT_SET then
+        SLOT_SET = {}
+        for _, t in ipairs(ALL_SLOTS) do SLOT_SET[t] = true end
+    end
+    local mine = {}
+    for _, t in ipairs(rule) do if not SLOT_SET[t] then mine[t] = true end end
+    local canon, words = line.canon, line.words
+    local kind, n = {}, #canon          -- "s" own slot, "o" other slot, "e" own effect, "f" other effect
+    local firstSlot, firstEffect, anyMine, anyOwn
+    for i = 1, n do
+        local c = canon[i]
+        if SLOT_SET[c] then
+            kind[i] = (c == rule.slot) and "s" or "o"
+            if c == rule.slot then anyOwn = true end
+            firstSlot = firstSlot or i
+        elseif mine[c] then
+            kind[i] = "e"; anyMine = true
+            firstEffect = firstEffect or i
+        elseif NEEDS_SLOT[c] or (M.IsNamedEnchant and M.IsNamedEnchant(words[i])) then
+            kind[i] = "f"
+            firstEffect = firstEffect or i
+        end
+    end
+    if not (anyMine and anyOwn and firstSlot and firstEffect) then return false end
+    if firstSlot < firstEffect then
+        -- Slot first: an effect goes with the slot named before it.
+        local last, ownTaken = nil, false
+        for i = 1, n do
+            local k = kind[i]
+            if k == "s" or k == "o" then last = k
+            elseif k == "e" and last == "s" then return false
+            elseif k == "f" and last == "s" then ownTaken = true end
+        end
+        return ownTaken
+    end
+    -- Effect first: an effect goes with the slots after it, up to the next effect.
+    local after, blocked = false, false
+    for i = 1, n do
+        local k = kind[i]
+        if k == "e" then after = true
+        elseif k == "f" then if after then blocked = true end after = false
+        elseif k == "s" and after then return false end
+    end
+    return blocked
+end
+
 local function RuleHits(line, rule)
     for _, t in ipairs(rule) do
         if not Has(line, t) then return false end
@@ -310,9 +363,13 @@ local function RuleHits(line, rule)
     -- Another slot named only blocks it when its own slot is not named too:
     -- "healing on neck and wrist" still asks for the bracer one.
     local own = rule.slot and Has(line, rule.slot) and not (rule.slot == "WEAPON" and Has(line, "2H"))
-    if rule.no and not own then
+    if rule.no then
         for _, t in ipairs(rule.no) do
-            if Has(line, t) then return false end
+            if Has(line, t) then
+                if not own then return false end
+                -- Several slots named: the effect must belong to this rule's slot.
+                return not BoundElsewhere(line, rule)
+            end
         end
     end
     return true
