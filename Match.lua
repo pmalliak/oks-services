@@ -764,6 +764,33 @@ function M.Why(line, services)
     return out
 end
 
+-- A line asking for several enchants: the slots and effects it names that none
+-- of the matched recipes cover ("weapon crusader and bracer spellpower" when
+-- you only have the bracer one). nil when everything named is covered.
+function M.Missing(line, matched)
+    local covered, ench = {}, false
+    for _, r in ipairs(matched) do
+        if r.group == "enchanting" and r.rules then
+            ench = true
+            for _, rule in ipairs(r.rules) do
+                for _, t in ipairs(rule) do covered[t] = true end
+                if rule.slot then covered[rule.slot] = true end
+            end
+        end
+    end
+    if not ench then return nil end
+    if covered["2H"] then covered.WEAPON = true end
+    local out, seen = {}, {}
+    for i, c in ipairs(line.canon) do
+        local w = line.words[i]
+        if (M.IsSlot(c) or NEEDS_SLOT[c] or NAMED_ENCHANTS[w]) and not covered[c] and not covered[w] and not seen[c] then
+            seen[c] = true
+            out[#out + 1] = w
+        end
+    end
+    if #out > 0 then return table.concat(out, ", ") end
+end
+
 function M.Find(line, services)
     local found = {}
     local function Add(id, label, group, spell, item)
@@ -788,15 +815,18 @@ function M.Find(line, services)
     if services.food and (Has(line, "FOOD") or Extra(services.foodRules)) then Add("food", "Food", "food") end
 
     local crafted = false
+    local matched = {}
     for _, r in ipairs(services.recipes) do
         local hit = (r.spell and line.spells[r.spell]) or (r.item and line.items[r.item])
             or (((r.rules and AnyRule(line, r.rules))
             or (r.phrase and #r.phrase > 4 and line.low:find(r.phrase, 1, true))) and not TooStrong(line, r))
         if hit then
             crafted = true
+            matched[#matched + 1] = r
             Add("recipe:" .. r.id, r.label, r.group, r.spell or r.id, r.item)
         end
     end
+    found.missing = M.Missing(line, matched)
     for _, c in ipairs(services.custom) do
         if c.rules and AnyRule(line, c.rules) then Add("custom:" .. c.index, c.label, "custom") end
     end

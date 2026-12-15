@@ -523,6 +523,11 @@ local function AutoInvite(req)
         return
     end
     if ns.InGroup(req.name) then return SetStatus(req, "In group") end
+    -- They ask for several enchants and you do not have all of them: no invite.
+    if req.missing then
+        if req.status == "New" then SetStatus(req, "Not all") end
+        return
+    end
     if db.sureOnly and not req.sure then
         if req.status == "New" then SetStatus(req, "Not sure") end
         return
@@ -1116,6 +1121,7 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
     if ns.UpdateLevels then pcall(ns.UpdateLevels) end
     Trim()
     if sure then req.sure = true end
+    req.missing = found.missing
     if isNew and ns.History then pcall(ns.History.Add, req) end
     AutoInvite(req)
     if isNew then

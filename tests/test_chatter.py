@@ -65,4 +65,11 @@ for t, want in [("If enchanter with Enchant Weapon - Spell Power and Bracer - St
                 ("WTB spellpower on bracer and weapon", True), ("WTB agility on boots and spellpower on bracer", True)]:
     got = L.eval('slots')(t); flag = "ok " if got == want else "BAD"; bad += got != want
     print(flag, "slots", repr(t), "->", got)
+# Several enchants asked: missing = named slots/effects no matched recipe covers.
+L.execute('function miss(t) return ns.Match.Find(ns.Match.Read(t), svc2).missing end')
+for t, want in [("LF weapon crusader and bracer spellpower", True), ("LF spellpower bracer", False),
+                ("WTB spellpower on bracer and weapon", True), ("WTB agility on boots and spellpower on bracer", True),
+                ("LF enchanter for bracer spell power pls", False), ("lf ench bracer sp and bracer stam", True)]:
+    got = L.eval('miss')(t) is not None; flag = "ok " if got == want else "BAD"; bad += got != want
+    print(flag, "missing", repr(t), "->", L.eval('miss')(t))
 sys.exit(1 if bad else 0)
