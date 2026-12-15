@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.21
+
+- Side list: the icon left of the title is gone, so the title bar has more room.
+
 ## 0.7.20
 
 - Link button: when the player is the only other one in your party, the link goes to party chat instead of a whisper. Switch in Options, Messages.
