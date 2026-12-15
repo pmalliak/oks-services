@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.23
+
+- A request naming several enchants is only auto-invited when you have all of them. When a named slot or effect is not covered by your matching recipes, the card reads "Not all" and waits for your click.
+
 ## 0.7.22
 
 - A request naming several slots no longer matches an effect on the wrong slot: "Enchant Weapon - Spell Power and Bracer - Stamina" does not match your Bracer - Spellpower. "Healing on neck and wrist" still matches both.
