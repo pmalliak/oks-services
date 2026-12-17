@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.27
+
+- Whisper and Thanks go to party chat, like Link already did, when the player is the only other one in your party. With more people in the group they stay whispers. One switch for all three in Options, Messages.
+
 ## 0.7.26
 
 - Party chat of people who joined is read: when someone from your list is in your group and names an enchant, pattern or city in party or raid chat, it is added to their card and the Link button is ready. Other party talk changes nothing. Options, Invites, "Read party chat of people who joined" (on by default).
