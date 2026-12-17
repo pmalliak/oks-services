@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.25
+
+- "LF enchanter with crusader! <3 will tip" was skipped: the 3 of the heart was read as an enchant number. Numbers now only count for plain stat enchants (agility, stamina, spell power...), never for named ones like Crusader, and "<3" is never a number.
+
 ## 0.7.24
 
 - Auto-invite per channel: Options, Channels has a second switch "auto-invite" next to each channel (Say, Yell, Whispers, Trade...). Off = requests from there are still listed, with the status Manual, and wait for your Invite click.

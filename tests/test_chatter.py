@@ -54,6 +54,13 @@ for t, a, want in [("Does any enchanter know +7 agility enchant on bracer", 9, T
                    ("LF agility bracer 5 gold tip", 9, False), ("LF +7 or +9 agi bracer", 9, False)]:
     got = amt(t, a); flag = "ok " if got == want else "BAD"; bad += got != want
     print(flag, "amount", repr(t), a, "->", got)
+cru = L.eval('function(t) return ns.Match.TooStrong(ns.Match.Read(t), { group = "enchanting", amount = 100, effect = { crusader = true } }) end')
+for t, a, want in [("LF enchanter with crusader! <3 will tip", 0, False), ("LF crusader 2 times", 0, False)]:
+    got = cru(t); flag = "ok " if got == want else "BAD"; bad += got != want
+    print(flag, "named", repr(t), "->", got)
+for t, a, want in [("LF agi <3 on bracer", 9, False), ("LF 7 agi bracer <3", 9, True)]:
+    got = amt(t, a); flag = "ok " if got == want else "BAD"; bad += got != want
+    print(flag, "heart", repr(t), a, "->", got)
 # Several slots named: an effect goes with its own slot.
 L.execute("""
 local rules = ns.Match.EnchantRules("Enchant Bracer - Greater Spellpower")
