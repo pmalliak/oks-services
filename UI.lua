@@ -5,6 +5,7 @@ local ADDON, ns = ...
 local W, H = 740, 600
 local REQ_ROW_H, REQ_ROWS, REQ_MAX = 46, 8, 20
 local SVC_ROW_H, SVC_ROWS, SVC_MAX = 22, 16, 44
+local SVC_COL_FEE = -222   -- right edge of the Fee button
 local SVC_COL_INVITE, SVC_COL_TRAVEL = -170, -90   -- right edge of the switch, from the row's right
 local MIN_W, MIN_H, MAX_W, MAX_H = 680, 560, 1400, 1000
 local RUNE_OF_PORTALS = 17032
@@ -120,6 +121,13 @@ local function ServiceLine(req)
         local own = key and db.whispers and db.whispers[key]
         if not fmt and own and own ~= "" then fmt = own end
     end
+    -- Something they ask has a fee (Services tab): the fee line replaces the usual one.
+    local fee = ns.ReqFee and ns.FeeText(ns.ReqFee(req))
+    if fee then
+        local line = (db.feeLine and strtrim(db.feeLine) ~= "") and db.feeLine or "%s: bring the mats, + {fee} fee."
+        if not line:find("{fee}", 1, true) then line = line .. " Fee: {fee}." end
+        fmt = line:gsub("{fee}", fee)
+    end
     return Fill(fmt or db.whisper, req, table.concat(labels, ", ")), table.concat(labels, ", ")
 end
 
@@ -174,7 +182,12 @@ local function Whisper(req, owner)
             root:CreateButton(text, function() Send(req, text, chan) end)
         end
         Add(line)
-        for _, q in ipairs(ns.QuickReplies()) do Add(Fill(q, req, what)) end
+        -- With a fee, quick replies about tips or "free" would say the opposite: left out.
+        local fee = ns.ReqFee and ns.ReqFee(req)
+        for _, q in ipairs(ns.QuickReplies()) do
+            local low = q:lower()
+            if not (fee and (low:find("tip", 1, true) or low:find("free", 1, true))) then Add(Fill(q, req, what)) end
+        end
         root:CreateDivider()
         root:CreateButton("|cff999999Type my own...|r", function()
             if ChatFrame_OpenChat then ChatFrame_OpenChat(prefix) end
@@ -710,6 +723,8 @@ local function SvcEntries()
                         setTravel = function(v) db.travelRecipes[id] = v or nil end,
                         get = function() return ns.RecipeOn(key, id, r.name) end,
                         set = function(v) db.recipeOff[id] = (not v) or nil end,
+                        price = function() return ns.FeeOf(id) end,
+                        setPrice = function(v) db.prices = db.prices or {}; db.prices[id] = (v and v > 0) and v or nil end,
                         keys = function() return db.recipeKeys[id] end,
                         setKeys = function(v)
                             v = strtrim(v)
@@ -771,6 +786,17 @@ local function BuildSvcRow(page, i)
     row.travel:SetPoint("RIGHT", row, "RIGHT", SVC_COL_TRAVEL, 0)
     Tooltip(row.travel, "I travel", "On: someone who asks for this and joins from another city is not kicked by the wrong city check. For services or recipes you go to them for.")
     Tooltip(row.invite, "Auto-invite", "On: people asking for this are invited right away. Off: they are only listed and you click Invite.\n\nNeeds \"Invite automatically\" on in Options (or the Auto-invite button on the Requests tab).")
+    row.price = Button(row, "-", 46, function()
+        local e = row.entry
+        if not (e and e.setPrice) then return end
+        local cur = e.price()
+        Ask(("Your fee for %s, in gold (2.5 = 2g 50s). Clear it or type 0 for no fee."):format(e.label), cur and tostring(cur) or "", function(v)
+            e.setPrice(tonumber((v or ""):match("%d+%.?%d*")))
+            ns.Changed()
+        end)
+    end)
+    row.price:SetPoint("RIGHT", row, "RIGHT", SVC_COL_FEE, 0)
+    Tooltip(row.price, "Fee", "Your price for this recipe. With a fee, your whisper line and the whisper menu say the fee instead of tips. Click to set or clear.")
     row.keys = Button(row, "Words", 60, function()
         local e = row.entry
         if not e then return end
@@ -848,6 +874,11 @@ local function RenderServices()
             row.fold:SetShown(isHeader and e.fold ~= nil and (e.foldAlways or e.get()) and true or false)
             row.invite:SetShown(e.setInvite ~= nil)
             row.travel:SetShown(e.setTravel ~= nil)
+            row.price:SetShown(e.setPrice ~= nil)
+            if e.setPrice then
+                local fee = ns.FeeText(e.price())
+                row.price:SetText(fee and ("|cffffd100" .. fee .. "|r") or "|cff777777-|r")
+            end
             if e.setTravel then row.travel:SetChecked(e.travel() and true or false) end
             row.bg:SetColorTexture(1, 1, 1, isHeader and (e.indent and 0.035 or 0.07) or 0)
             row.keys:SetShown(e.setKeys ~= nil)
@@ -896,6 +927,7 @@ local function BuildServicesPage(parent)
         f:EnableMouse(true)
         Tooltip(f, text, tip)
     end
+    Col("Fee", SVC_COL_FEE + 12, "Your price per recipe. Click the button in a row to set it.")
     Col("Auto-invite", SVC_COL_INVITE + 22, "People asking for this are invited right away. Off: only listed, you click Invite.")
     Col("I travel", SVC_COL_TRAVEL + 22, "No wrong city kick for this: you go to them.")
     Col("Words", 3, "The words that match it in chat. Click a row's Words to set your own.")
@@ -1170,6 +1202,8 @@ local function BuildOptionsPage(parent)
         local key = w[1]
         Field(msg, w[2], 230, function() return db.whispers[key] or "" end, function(v) db.whispers[key] = strtrim(v) end)
     end
+    Field(msg, "With a fee", 230, function() return db.feeLine end, function(v) db.feeLine = v end,
+        "Used instead of the lines here when what they ask has a fee (Services tab, Fee column). %s = what they asked, {fee} = the fee, {name} = their name.")
     Field(msg, "Default", 230, function() return db.whisper end, function(v) db.whisper = v end,
         "Used for your own services, and for any service above left empty.")
 

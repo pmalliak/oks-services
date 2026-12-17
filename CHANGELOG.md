@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+- Fees per recipe: the Services tab has a Fee column. Click the button in a recipe's row and type your price in gold (2.5 = 2g 50s; clear it for no fee).
+- When a request matches a recipe with a fee, your whisper line (Whisper menu, Link) is the new "With a fee" line (Options, Messages; default "%s: bring the mats, + {fee} fee."), and quick replies about tips or "free" are left out of the menu for that player.
+- Whisper menu: lists show the fee next to the enchant, the mats answer adds "My fee", and the order answer ends with the fee ({fee} also works in your own order text).
+
 ## 0.7.28
 
 - New option "Hide and pause outside cities" (Options, Side list & button; off by default): when you leave a city or inn, the side list and the OKS button hide and chat is no longer read (no requests, no invites, no whisper menu). Back in a city or inn, everything returns on its own.

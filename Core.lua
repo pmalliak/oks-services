@@ -40,6 +40,8 @@ local DEFAULTS = {
     wordsVersion = 2,
     sources = { SAY = true, YELL = true, WHISPER = true, GUILD = true, PARTY = true, RAID = false, EMOTE = false },
     channels = {},           -- [channel base name] = true/false
+    prices = {},             -- [recipe id] = your fee in gold for that recipe
+    feeLine = "%s: bring the mats, + {fee} fee.",   -- whisper line when what they ask has a fee
     hideOutside = false,     -- hide the side list and button when not resting (outside cities and inns)
     partyFollow = true,      -- read party/raid chat of listed players in your group as follow-ups
     noInvite = {},           -- [source key or channel name] = true: listed, never auto-invited
@@ -340,6 +342,34 @@ local function GroupInvites(group)
     if group == "portal" then return s.portal.invite end
     local g = s[group]
     return g and g.invite
+end
+
+-- Fees ---------------------------------------------------------------------
+-- Your price per recipe (Services tab, Fee column), in gold. "2.5" = 2g 50s.
+function ns.FeeOf(id)
+    local db = ns.DB()
+    local v = db and db.prices and tonumber(db.prices[id])
+    if v and v > 0 then return v end
+end
+
+function ns.FeeText(gold)
+    if not gold or gold <= 0 then return nil end
+    local g = math.floor(gold)
+    local sv = math.floor((gold - g) * 100 + 0.5)
+    if g > 0 and sv > 0 then return g .. "g " .. sv .. "s" end
+    if g > 0 then return g .. "g" end
+    return sv .. "s"
+end
+
+-- The fee for everything a request matched, summed; nil when nothing has one.
+function ns.ReqFee(req)
+    local total = 0
+    for _, f in ipairs(req.found or {}) do
+        local id = f.spell or (type(f.id) == "string" and tonumber(f.id:match("^recipe:(%d+)$")))
+        local fee = id and ns.FeeOf(id)
+        if fee then total = total + fee end
+    end
+    if total > 0 then return total end
 end
 
 -- Requests -----------------------------------------------------------------
