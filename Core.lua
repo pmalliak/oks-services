@@ -40,6 +40,7 @@ local DEFAULTS = {
     wordsVersion = 2,
     sources = { SAY = true, YELL = true, WHISPER = true, GUILD = true, PARTY = true, RAID = false, EMOTE = false },
     channels = {},           -- [channel base name] = true/false
+    noInvite = {},           -- [source key or channel name] = true: listed, never auto-invited
     cooldown = 120,          -- seconds before the same player is invited again
     keepMinutes = 15,        -- requests older than this drop off the list
     layout = "window",       -- "side": requests show in the narrow side list (Tracker.lua)
@@ -519,6 +520,11 @@ local function AutoInvite(req)
     -- Their service has its Auto-invite switch off (Services tab): say so on
     -- the card, so it does not look like a missed invite.
     if not wants then
+        if req.status == "New" then SetStatus(req, "Manual") end
+        return
+    end
+    -- Auto-invite is switched off for the channel they asked in (Options, Channels).
+    if req.srcKey and db.noInvite and db.noInvite[req.srcKey] then
         if req.status == "New" then SetStatus(req, "Manual") end
         return
     end
@@ -1122,6 +1128,7 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
     Trim()
     if sure then req.sure = true end
     req.missing = found.missing
+    req.srcKey = (source == "CHANNEL") and channel or source
     if isNew and ns.History then pcall(ns.History.Add, req) end
     AutoInvite(req)
     if isNew then
