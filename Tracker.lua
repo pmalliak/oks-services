@@ -506,11 +506,32 @@ local function Build()
     ns.OnChange(Render)
 end
 
-function ns.ShowTracker()
+-- "Hide outside cities" is on and you are not in a city or inn (not resting).
+function ns.Away()
+    local db = ns.DB()
+    return (db and db.hideOutside and IsResting and not IsResting()) and true or false
+end
+
+-- `byHand`: you asked for it (click, /svc side), so it opens even outside cities.
+function ns.ShowTracker(byHand)
     if not frame then Build() end
     ns.DB().trackerShown = true
+    if ns.Away() and not byHand then return end
     frame:Show()
     Render()
+end
+
+-- Entering or leaving a city: hide or bring back the side list and the button.
+function ns.ApplyAway()
+    local db = ns.DB()
+    if not db then return end
+    local away = ns.Away()
+    if ns.ButtonAway then ns.ButtonAway(away) end
+    if away then
+        if frame then frame:Hide() end
+    elseif db.layout == "side" and db.trackerShown then
+        ns.ShowTracker()
+    end
 end
 
 function ns.HideTracker()
@@ -523,14 +544,24 @@ function ns.ToggleTracker()
         ns.HideTracker()
     else
         ns.DB().layout = "side"
-        ns.ShowTracker()
+        ns.ShowTracker(true)
     end
 end
 
 -- Back where you left it after a login or /reload.
 local boot = CreateFrame("Frame")
 boot:RegisterEvent("PLAYER_LOGIN")
-boot:SetScript("OnEvent", function()
+boot:RegisterEvent("PLAYER_UPDATE_RESTING")
+boot:RegisterEvent("PLAYER_ENTERING_WORLD")
+boot:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+boot:SetScript("OnEvent", function(_, event)
     local db = ns.DB()
-    if db and db.layout == "side" and db.trackerShown then ns.ShowTracker() end
+    if event == "PLAYER_LOGIN" then
+        if db and db.layout == "side" and db.trackerShown then ns.ShowTracker() end
+        return
+    end
+    if db and (db.hideOutside or boot.wasAway) then
+        boot.wasAway = ns.Away()
+        ns.ApplyAway()
+    end
 end)
