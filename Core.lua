@@ -40,6 +40,7 @@ local DEFAULTS = {
     wordsVersion = 2,
     sources = { SAY = true, YELL = true, WHISPER = true, GUILD = true, PARTY = true, RAID = false, EMOTE = false },
     channels = {},           -- [channel base name] = true/false
+    hideOutside = false,     -- hide the side list and button when not resting (outside cities and inns)
     partyFollow = true,      -- read party/raid chat of listed players in your group as follow-ups
     noInvite = {},           -- [source key or channel name] = true: listed, never auto-invited
     cooldown = 120,          -- seconds before the same player is invited again
@@ -1039,6 +1040,8 @@ end
 function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, _, _, guid)
     local db = ns.DB()
     if not (db and db.enabled) then return end
+    -- Hide outside cities: no reading either, until you are back in a city or inn.
+    if ns.Away and ns.Away() then return end
     -- In Forever the game can hide chat from addons (a "secret" value). Never touch those.
     if issecretvalue and (issecretvalue(text) or issecretvalue(sender)) then return end
     if type(text) ~= "string" or type(sender) ~= "string" or sender == "" then return end

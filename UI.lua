@@ -550,7 +550,7 @@ local function BuildRequestsPage(parent)
     clear:SetPoint("TOPRIGHT", -14, -30)
     local sideBtn = Button(page, "Side list", 70, function()
         ns.DB().layout = "side"
-        if ns.ShowTracker then ns.ShowTracker() end
+        if ns.ShowTracker then ns.ShowTracker(true) end
         frame:Hide()
     end)
     sideBtn:SetPoint("RIGHT", clear, "LEFT", -4, 0)
@@ -1198,9 +1198,13 @@ local function BuildOptionsPage(parent)
     local look = Section("Side list & button")
     Toggle(look, "Use the side list (like the quest tracker)", function() return db.layout == "side" end, function(v)
         db.layout = v and "side" or "window"
-        if v and ns.ShowTracker then ns.ShowTracker() elseif ns.HideTracker then ns.HideTracker() end
+        if v and ns.ShowTracker then ns.ShowTracker(true) elseif ns.HideTracker then ns.HideTracker() end
     end, "A narrow list you keep open while you play. /svc side shows or hides it.")
     Opt(look, "showOnRequest", "Open it when a new request comes in")
+    Toggle(look, "Hide and pause outside cities", function() return db.hideOutside end, function(v)
+        db.hideOutside = v and true or false
+        if ns.ApplyAway then ns.ApplyAway() end
+    end, "Hides the side list and the OKS button when you are not in a city or inn (not resting), and stops reading chat (no requests, no invites, no whisper menu). Everything comes back on its own when you return. /svc opens the window anywhere.")
     Toggle(look, "Lock the side list", function() return db.trackerLocked end,
         function(v) if ns.SetTrackerLocked then ns.SetTrackerLocked(v) end end, "Also the lock icon in its title bar.")
     Field(look, "Line height (Lines view)", 50, function() return db.lineHeight or 30 end,

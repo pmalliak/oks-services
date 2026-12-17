@@ -213,7 +213,7 @@ function ns.BuildMinimap()
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", GameTooltip_Hide)
-    button:SetShown(not db.buttonHide)
+    button:SetShown(not db.buttonHide and not (ns.Away and ns.Away()))
     ns.OnChange(Update)
     Update()
 end
@@ -232,5 +232,10 @@ end
 
 function ns.ShowMinimapButton(show)
     ns.DB().buttonHide = not show
-    if button then button:SetShown(show) end
+    if button then button:SetShown(show and not (ns.Away and ns.Away())) end
+end
+
+-- Shows or hides the button without touching your setting (hide outside cities).
+function ns.ButtonAway(away)
+    if button then button:SetShown(not away and not ns.DB().buttonHide) end
 end

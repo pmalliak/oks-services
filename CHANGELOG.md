@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.28
+
+- New option "Hide and pause outside cities" (Options, Side list & button; off by default): when you leave a city or inn, the side list and the OKS button hide and chat is no longer read (no requests, no invites, no whisper menu). Back in a city or inn, everything returns on its own.
+
 ## 0.7.27
 
 - Whisper and Thanks go to party chat, like Link already did, when the player is the only other one in your party. With more people in the group they stay whispers. One switch for all three in Options, Messages.
