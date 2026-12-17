@@ -144,10 +144,10 @@ local function OnlyThem(req)
     return n == 2 and ((UnitInParty and UnitInParty(req.name)) or (ns.UnitOf and ns.UnitOf(req))) and true or false
 end
 
--- `link`: the Link button, which goes to party chat when they are the only other
--- player in your party (switch in Options, Messages)
+-- Link, Whisper and Thanks go to party chat when they are the only other
+-- player in your party (switch in Options, Messages).
 local function Channel(req, link)
-    if link and ns.DB().linkParty ~= false and OnlyThem(req) then return "PARTY", "/p " end
+    if ns.DB().linkParty ~= false and OnlyThem(req) then return "PARTY", "/p " end
     if IsShiftKeyDown and IsShiftKeyDown() and ns.InGroup(req.name) then
         local raid = IsInRaid and IsInRaid()
         return raid and "RAID" or "PARTY", raid and "/ra " or "/p "
@@ -410,8 +410,11 @@ local function Thank(req)
     local db = ns.DB()
     local msg = (db.thanks or "Thanks!"):gsub("{name}", req.name)
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-    local ok = send and pcall(send, msg, "WHISPER", nil, req.full)
-    if not ok and ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. req.full .. " " .. msg) end
+    -- Party chat only when they are alone with you (shift here means kick, not party chat).
+    local chan, prefix = "WHISPER", "/w " .. req.full .. " "
+    if db.linkParty ~= false and OnlyThem(req) then chan, prefix = "PARTY", "/p " end
+    local ok = send and pcall(send, msg, chan, nil, chan == "WHISPER" and req.full or nil)
+    if not ok and ChatFrame_OpenChat then ChatFrame_OpenChat(prefix .. msg) end
     req.status = "Thanked"
     -- Shift-click: also removes them from the group (the click is yours, so the game allows it).
     if IsShiftKeyDown and IsShiftKeyDown() and ns.InGroup(req.name) then Kick(req) end
@@ -1145,7 +1148,7 @@ local function BuildOptionsPage(parent)
     Toggle(msg, "Greet automatically when they join (hides the Hi button)", function() return db.greetOnJoin end, function(v) db.greetOnJoin = v; ns.Changed() end)
     Toggle(msg, "/svc ad posts your advert in Trade (off: as a yell)", function() return db.advertTrade end, function(v) db.advertTrade = v end)
     Toggle(msg, "Greet in party chat (once they joined)", function() return db.greetParty end, function(v) db.greetParty = v end)
-    Toggle(msg, "Links in party chat when they are the only one in my party", function() return db.linkParty ~= false end, function(v) db.linkParty = v end)
+    Toggle(msg, "Link, Whisper and Thanks in party chat when they are the only one in my party", function() return db.linkParty ~= false end, function(v) db.linkParty = v end)
     Note(msg, "Adverts: write {ench} or {tailor} for your clickable [Enchanting] or [Tailoring] link (open that profession window once so it is saved). You can also shift-click any link into the box while you type in it.")
     local adE = Field(msg, "Advert: enchanting", 300, function() return db.yellEnch end, function(v) db.yellEnch = v end, "Advert button, Enchanting. {ench} = your [Enchanting] link. Macros: /svc trade ench, /svc yell ench")
     local adP = Field(msg, "Advert: portals & water", 300, function() return db.yellPort end, function(v) db.yellPort = v end, "Advert button, Portals and water. Macros: /svc trade port, /svc yell port")
