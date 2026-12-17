@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+
+- Another enchanter's advert "Do you want to be like Rambo?! [Enchant 2H Weapon - Superior Impact] get this enchant on you!" was listed. Lines that talk to buyers ("do you want...", "do you need...", "get this enchant...") are now read as adverts and skipped. "Can I get this enchant" still counts as a request.
+
 ## 0.8.0
 
 - Fees per recipe: the Services tab has a Fee column. Click the button in a recipe's row and type your price in gold (2.5 = 2g 50s; clear it for no fee).

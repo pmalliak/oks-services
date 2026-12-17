@@ -29,7 +29,11 @@ cases = [("what is an enchanting bot check?", False),
  ("what enchanter can do this? need one", True),
  ("how do i get to IF? any mage port pls", True),
  ("LF portal to IF", True), ("WTB water", True), ("LF tailor", True),
- ("whats up, anyone have water?", True)]
+ ("whats up, anyone have water?", True),
+ ("Do you want ot be like Rambo ?! |cffffd000|Henchant:20030|h[Enchant 2H Weapon - Superior Impact]|h|r get this enchant on you!", False),
+ ("do you need enchants? pst", False), ("Get this enchant today, cheap", False),
+ ("can i get this enchant pls? need enchanter", True), ("want to get this enchant, lf enchanter", True),
+ ("LF enchanter, do you have time?", True)]
 bad=0
 for t, want in cases:
     r = L.eval('check')(t); got = r not in ("IGNORED","no ask","none")

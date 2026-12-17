@@ -538,6 +538,13 @@ local function OfferAd(line)
         -- "tip what you want", "free portals"
         if (w[i] == "tip" or w[i] == "tips") and w[i + 1] == "what" then return true end
         if w[i] == "free" and SERVICE_TOKEN[c[i + 1] or ""] then return true end
+        -- "do you want to be like Rambo?", "do you need enchants?": talking to buyers
+        if w[i] == "do" and (w[i + 1] == "you" or w[i + 1] == "u") and WANT[w[i + 2] or ""] then return true end
+        -- "get this enchant on you!", "get these enchants": an offer. Not "can i get this enchant".
+        if w[i] == "get" and (w[i + 1] == "this" or w[i + 1] == "these") and SERVICE_TOKEN[c[i + 2] or ""] then
+            local p = w[i - 1] or ""
+            if not (p == "i" or p == "we" or p == "to" or p == "can" or p == "could" or p == "wanna") then return true end
+        end
         -- "anyone want / anybody need / who needs" followed by a service or "their/your"
         if (w[i] == "anyone" or w[i] == "anybody" or w[i] == "who" or w[i] == "whos") and WANT[w[i + 1] or ""] then
             for k = i + 2, math.min(#w, i + 6) do
