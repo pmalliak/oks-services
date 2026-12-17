@@ -1115,6 +1115,7 @@ local function BuildOptionsPage(parent)
     local inv = Section("Invites")
     Opt(inv, "autoInvite", "Invite automatically", "Master switch. Each service also has its own Auto-invite switch on the Services tab.")
     Opt(inv, "sureOnly", "Only auto-invite clear asks", "Auto-invites only lines with LF, need, WTB, looking for, can someone... (and whispers or recipe links). Others, like \"anyone?\" or \"pls\" alone, are listed as Not sure for you to click Invite.")
+    Opt(inv, "partyFollow", "Read party chat of people who joined", "When someone from your list is in your group and names an enchant, pattern or city in party or raid chat, it is added to their card, so the Link button is ready. Works even with Party switched off in Channels.")
     Opt(inv, "convertToRaid", "Turn a full party into a raid")
     Field(inv, "Invite again after (sec)", 50, function() return db.cooldown end,
         function(v) db.cooldown = math.max(0, tonumber(v) or db.cooldown) end, "Stops repeat invites when someone asks twice.")

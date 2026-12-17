@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.26
+
+- Party chat of people who joined is read: when someone from your list is in your group and names an enchant, pattern or city in party or raid chat, it is added to their card and the Link button is ready. Other party talk changes nothing. Options, Invites, "Read party chat of people who joined" (on by default).
+
 ## 0.7.25
 
 - "LF enchanter with crusader! <3 will tip" was skipped: the 3 of the heart was read as an enchant number. Numbers now only count for plain stat enchants (agility, stamina, spell power...), never for named ones like Crusader, and "<3" is never a number.

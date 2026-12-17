@@ -40,6 +40,7 @@ local DEFAULTS = {
     wordsVersion = 2,
     sources = { SAY = true, YELL = true, WHISPER = true, GUILD = true, PARTY = true, RAID = false, EMOTE = false },
     channels = {},           -- [channel base name] = true/false
+    partyFollow = true,      -- read party/raid chat of listed players in your group as follow-ups
     noInvite = {},           -- [source key or channel name] = true: listed, never auto-invited
     cooldown = 120,          -- seconds before the same player is invited again
     keepMinutes = 15,        -- requests older than this drop off the list
@@ -1053,17 +1054,21 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
         if not ok then ns.Debug("menu error: %s", tostring(handled)) end
         if not ok or handled then return end
     end
-    if not forced and not ns.SourceOn(source, channel) then return end
-    if source ~= "WHISPER" and db.ignored and db.ignored[name:lower()] then return end
-
-    local services = ns.Services()
     local key = name:lower()
     local req = byKey[key]
+    -- Party or raid chat from a listed player who is in your group: they often
+    -- name the enchant only after joining. Read even when Party is switched off.
+    local grouped = req and not forced and (source == "PARTY" or source == "RAID") and db.partyFollow ~= false
+        and ns.InGroup(name) and true or false
+    if not forced and not grouped and not ns.SourceOn(source, channel) then return end
+    if source ~= "WHISPER" and not grouped and db.ignored and db.ignored[name:lower()] then return end
+
+    local services = ns.Services()
 
     -- A whisper from someone already in the list is their answer ("IF",
     -- "bracer stamina"): read it with what they asked for in mind and add it
     -- to their request, so the Link button is ready.
-    if req and source == "WHISPER" and not forced then
+    if req and (source == "WHISPER" or grouped) and not forced then
         local context = ""
         for _, f in ipairs(req.found) do
             if f.group == "portal" then context = context .. "port " end
@@ -1071,6 +1076,14 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
             if f.group == "tailorAny" or f.group == "tailoring" then context = context .. "tailor " end
         end
         local more = ns.Match.Find(ns.Match.Read(context .. text), services)
+        if grouped then
+            -- Group chatter ("ty", "omw") changes nothing: only a named recipe or city counts.
+            local named = false
+            for _, f in ipairs(more) do
+                if f.id ~= "enchAny" and f.id ~= "tailorAny" and f.id ~= "portal:any" then named = true end
+            end
+            if not named then return end
+        end
         ns.FollowUp(req, more, text)
         return
     end
