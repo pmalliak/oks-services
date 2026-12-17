@@ -134,14 +134,20 @@ local function Named(e)
 end
 
 -- "Greater Agility +7": the number for plain stat enchants, when the game gives it.
+local function Fee(e)
+    return ns.FeeOf and ns.FeeText(ns.FeeOf(e.id))
+end
+
 local function Short(e)
     local name = e.label:gsub("^.- %- ", "")
+    local fee = Fee(e)
+    fee = fee and (" (" .. fee .. " fee)") or ""
     if e.amount and e.effect then
         for t in pairs(e.effect) do
-            if ns.Match.IsStat(t) then return ("%s +%d"):format(name, e.amount) end
+            if ns.Match.IsStat(t) then return ("%s +%d%s"):format(name, e.amount, fee) end
         end
     end
-    return name
+    return name .. fee
 end
 
 -- The whisper someone gets when they order. Your own text (Options, Messages)
@@ -277,7 +283,8 @@ function Menu.Handle(text, sender, guid)
         if not line then
             Reply(sender, Named(e) .. ": I do not have the materials list at hand, ask me.")
         else
-            Reply(sender, ("%s: %s%s"):format(Named(e), line, total and ("  (about " .. Gold(total) .. " at the auction house)") or ""))
+            Reply(sender, ("%s: %s%s%s"):format(Named(e), line, total and ("  (about " .. Gold(total) .. " at the auction house)") or "",
+                Fee(e) and ("  My fee: " .. Fee(e) .. ".") or ""))
         end
         Reply(sender, ("To order: %s %s %d"):format(Cmd("order"), word, n))
         return true
@@ -287,6 +294,12 @@ function Menu.Handle(text, sender, guid)
     ns.Order(sender, guid, text, e)
     local text = Menu.OrderText()
     if not text:find("{enchant}", 1, true) then text = "{enchant}: " .. text end
+    local fee = Fee(e)
+    if text:find("{fee}", 1, true) then
+        text = text:gsub("{fee}", fee or "no")
+    elseif fee then
+        text = text .. " Fee: " .. fee .. "."
+    end
     Reply(sender, (text:gsub("{enchant}", (Named(e):gsub("%%", "%%%%")))), true)
     return true
 end
