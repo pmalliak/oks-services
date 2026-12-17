@@ -192,6 +192,7 @@ function M.Read(text)
     for id in text:gmatch("|Hspell:(%d+)") do spells[tonumber(id)] = true end
     for id in text:gmatch("|Htrade:[^:]*:(%d+)") do spells[tonumber(id)] = true end
     local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", "")
+    plain = plain:gsub("<3+", " ")   -- a heart, not a number
     plain = plain:gsub("|T.-|t", ""):gsub("{.-}", " ")
     -- Item and spell names in links ("[Holy Bologna: ...]") are not words of
     -- the ask; the link itself is read above.
@@ -728,7 +729,8 @@ local function TooStrong(line, r)
             local nxt = words[i + 1]
             if n and n > 0 and n < 1000 and not (nxt == "g" or nxt == "gold" or nxt == "s" or nxt == "silver") then
                 for d = -2, 2 do
-                    if d ~= 0 and r.effect[canon[i + d] or ""] then
+                    -- Only plain stats carry a number ("+7 agility"); Crusader does not.
+                    if d ~= 0 and r.effect[canon[i + d] or ""] and NEEDS_SLOT[canon[i + d]] then
                         if n == r.amount then return false end
                         other = true
                     end
