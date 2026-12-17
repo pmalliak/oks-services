@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.24
+
+- Auto-invite per channel: Options, Channels has a second switch "auto-invite" next to each channel (Say, Yell, Whispers, Trade...). Off = requests from there are still listed, with the status Manual, and wait for your Invite click.
+
 ## 0.7.23
 
 - A request naming several enchants is only auto-invited when you have all of them. When a named slot or effect is not covered by your matching recipes, the card reads "Not all" and waits for your click.

@@ -949,13 +949,13 @@ local function RenderOptions()
     -- Channels: the fixed ones, then every numbered channel seen so far.
     local keys = {}
     for _, s in ipairs(ns.FIXED_SOURCES) do
-        keys[#keys + 1] = { label = s.label, get = function() return db.sources[s.key] end, set = function(v) db.sources[s.key] = v end }
+        keys[#keys + 1] = { label = s.label, get = function() return db.sources[s.key] end, set = function(v) db.sources[s.key] = v end, id = s.key }
     end
     local names = {}
     for name in pairs(db.channels) do names[#names + 1] = name end
     table.sort(names)
     for _, name in ipairs(names) do
-        keys[#keys + 1] = { label = name, get = function() return db.channels[name] end, set = function(v) db.channels[name] = v end }
+        keys[#keys + 1] = { label = name, get = function() return db.channels[name] end, set = function(v) db.channels[name] = v end, id = name }
     end
     for i, k in ipairs(keys) do
         local c = page.chans[i]
@@ -968,8 +968,24 @@ local function RenderOptions()
         c.label:SetText(k.label)
         c:SetChecked(k.get() and true or false)
         c:Show()
+        -- Second switch: auto-invite people who ask in this channel.
+        db.noInvite = db.noInvite or {}
+        local v = page.chanInv[i]
+        if not v then
+            v = Check(page.chanSec, "auto-invite", function(self, on)
+                if self.id then ns.DB().noInvite[self.id] = (not on) or nil; ns.Changed() end
+            end)
+            v:SetPoint("TOPLEFT", page.chanX + 170, -24 - (i - 1) * 22)
+            Tooltip(v, "Auto-invite from this channel", "Off: requests from this channel are still listed, with the status Manual, and wait for your Invite click.")
+            page.chanInv[i] = v
+        end
+        v.id = k.id
+        v:SetChecked(not db.noInvite[k.id])
+        v:SetAlpha(k.get() and 1 or 0.4)
+        v:Show()
     end
     for i = #keys + 1, #page.chans do page.chans[i]:Hide() end
+    for i = #keys + 1, #page.chanInv do page.chanInv[i]:Hide() end
     page.chanNote:SetPoint("TOPLEFT", page.chanSec, "TOPLEFT", page.chanX + 2, -28 - #keys * 22)
     for _, c in ipairs(page.opts) do c:SetChecked(c.get() and true or false) end
     for _, eb in ipairs(ui.edits or {}) do
@@ -1089,6 +1105,7 @@ local function BuildOptionsPage(parent)
     -- 2. Channels (filled in by RenderOptions) --------------------------------
     local chans = Section("Channels")
     page.chanX, page.chanSec = 0, chans
+    page.chanInv = {}
     page.chanNote = Text(chans, "GameFontDisableSmall")
     page.chanNote:SetWidth(300)
     page.chanNote:SetWordWrap(true)
