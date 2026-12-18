@@ -425,7 +425,9 @@ local function Thank(req)
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
     -- Party chat only when they are alone with you (shift here means kick, not party chat).
     local chan, prefix = "WHISPER", "/w " .. req.full .. " "
-    if db.linkParty ~= false and OnlyThem(req) then chan, prefix = "PARTY", "/p " end
+    -- With shift it stays a whisper: the kick ends the party before a party line arrives.
+    local kicking = IsShiftKeyDown and IsShiftKeyDown() and ns.InGroup(req.name)
+    if db.linkParty ~= false and not kicking and OnlyThem(req) then chan, prefix = "PARTY", "/p " end
     local ok = send and pcall(send, msg, chan, nil, chan == "WHISPER" and req.full or nil)
     if not ok and ChatFrame_OpenChat then ChatFrame_OpenChat(prefix .. msg) end
     req.status = "Thanked"

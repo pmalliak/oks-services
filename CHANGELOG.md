@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2
+
+- Shift-click Thanks (thank and remove) with only that player in your party: the thank-you is whispered again. In party chat it was lost, because the kick ended the party first.
+
 ## 0.8.1
 
 - Another enchanter's advert "Do you want to be like Rambo?! [Enchant 2H Weapon - Superior Impact] get this enchant on you!" was listed. Lines that talk to buyers ("do you want...", "do you need...", "get this enchant...") are now read as adverts and skipped. "Can I get this enchant" still counts as a request.
