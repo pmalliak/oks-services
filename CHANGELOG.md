@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.5
+
+- Side list: cards only. The Lines view, its Auto/Lines/Cards button on the bar and the "Line height" option are gone.
+
 ## 0.8.4
 
 - Pause button on the side list bar (also /svc pause). While paused, requests are still listed but nothing is done on its own: no auto-invite, no greeting on join, no wrong city kick, no asking to join their group, no answers to the whisper menu. Your own clicks work as usual. Stays paused over /reload until you click it again.
