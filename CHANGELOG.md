@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.3
+
+- Libram enchants: "Add libram enchants" on the Services tab (next to "Add custom service") adds the head and leg arcanums as custom services, switched off: Focus, Protection, Rapidity, and the lesser Constitution, Resilience, Rumination, Tenacity and Voracity. Tick the ones you offer.
+- Custom services have the Fee column too. A request for a service with a fee and no recipe to link gets a Price button where Link is: it whispers your fee line.
+
 ## 0.8.2
 
 - Shift-click Thanks (thank and remove) with only that player in your party: the thank-you is whispered again. In party chat it was lost, because the kick ended the party first.

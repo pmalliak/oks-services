@@ -367,9 +367,38 @@ function ns.ReqFee(req)
     for _, f in ipairs(req.found or {}) do
         local id = f.spell or (type(f.id) == "string" and tonumber(f.id:match("^recipe:(%d+)$")))
         local fee = id and ns.FeeOf(id)
+        -- Custom services (librams...) keep their fee on the entry itself.
+        local ci = type(f.id) == "string" and tonumber(f.id:match("^custom:(%d+)$"))
+        local cs = ci and ns.DB().custom[ci]
+        if cs and tonumber(cs.price) and tonumber(cs.price) > 0 then fee = tonumber(cs.price) end
         if fee then total = total + fee end
     end
     if total > 0 then return total end
+end
+
+-- Head and leg enchants from librams (not a profession): added as custom
+-- services from the Services tab, each with its own words and fee.
+ns.LIBRAMS = {
+    { "Arcanum of Focus", "libram focus, arcanum focus, focus head, focus helm, focus legs" },
+    { "Arcanum of Protection", "libram protection, arcanum protection" },
+    { "Arcanum of Rapidity", "libram rapidity, arcanum rapidity, rapidity head, rapidity helm, rapidity legs" },
+    { "Lesser Arcanum of Constitution", "libram constitution, arcanum constitution" },
+    { "Lesser Arcanum of Resilience", "libram resilience, arcanum resilience" },
+    { "Lesser Arcanum of Rumination", "libram rumination, arcanum rumination" },
+    { "Lesser Arcanum of Tenacity", "libram tenacity, arcanum tenacity" },
+    { "Lesser Arcanum of Voracity", "libram voracity, arcanum voracity" },
+}
+function ns.AddLibrams()
+    local db, have, n = ns.DB(), {}, 0
+    for _, c in ipairs(db.custom) do if c.label then have[c.label:lower()] = true end end
+    for _, l in ipairs(ns.LIBRAMS) do
+        if not have[l[1]:lower()] then
+            table.insert(db.custom, { label = l[1], keys = l[2], on = false })
+            n = n + 1
+        end
+    end
+    ns.Changed()
+    return n
 end
 
 -- Requests -----------------------------------------------------------------

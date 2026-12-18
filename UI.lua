@@ -331,6 +331,8 @@ end
 -- for the menu).
 local function LinkLabel(req)
     if WantsTrade(req) then return "Trade" end
+    -- Nothing to link (a libram or other custom service) but it has a fee: the button says the price.
+    if #Candidates(req) == 0 and ns.ReqFee and ns.ReqFee(req) then return "Price" end
     return #Candidates(req) > 1 and "Link*" or "Link"
 end
 
@@ -379,7 +381,10 @@ end
 local function Link(req, owner, button)
     if WantsTrade(req) then return Trade(req) end
     local cands = Candidates(req)
-    if #cands == 0 then return end
+    if #cands == 0 then
+        if ns.ReqFee and ns.ReqFee(req) then Send(req, (ServiceLine(req)), (Channel(req))) end
+        return
+    end
     local menu = button == "RightButton" and #cands > 1 and MenuUtil and MenuUtil.CreateContextMenu and owner
     if not menu then
         if IsShiftKeyDown and IsShiftKeyDown() then return SendLinks(req, Picks(cands)) end
@@ -401,6 +406,7 @@ local function Link(req, owner, button)
 end
 
 local function HasLink(req)
+    if ns.ReqFee and ns.ReqFee(req) then return true end   -- "Price" for services with a fee and no recipe
     for _, f in ipairs(req.found or {}) do
         if f.spell or (type(f.id) == "string" and f.id:match("^recipe:%d+$")) then return true end
     end
@@ -746,6 +752,8 @@ local function SvcEntries()
         list[#list + 1] = { kind = "toggle", indent = 1, label = cs.label or ("Custom " .. i), custom = i,
             get = function() return cs.on ~= false end, set = function(v) cs.on = v end,
             keys = function() return cs.keys end, setKeys = function(v) cs.keys = strtrim(v) end,
+            price = function() local v = tonumber(cs.price); return v and v > 0 and v or nil end,
+            setPrice = function(v) cs.price = (v and v > 0) and v or nil end,
             auto = function() return "" end }
     end
     list[#list + 1] = { kind = "add" }
@@ -829,6 +837,13 @@ local function BuildSvcRow(page, i)
         end)
     end)
     row.add:SetPoint("LEFT", 2, 0)
+    row.addLib = Button(row, "Add libram enchants", 150, function()
+        local n = ns.AddLibrams and ns.AddLibrams() or 0
+        ns.Print(n > 0 and ("%d libram enchants added under Custom services, switched off. Tick the ones you offer and set a fee."):format(n)
+            or "The libram enchants are already in your custom services.")
+    end)
+    row.addLib:SetPoint("LEFT", row.add, "RIGHT", 6, 0)
+    Tooltip(row.addLib, "Libram enchants", "Adds the head and leg arcanums (Focus, Protection, Rapidity and the lesser ones) as custom services, switched off. Tick the ones you offer and give each a fee: the Link button then reads Price and whispers it.")
     row.fold = Button(row, "+", 22, function()
         local e = row.entry
         if e and e.fold then
@@ -872,6 +887,7 @@ local function RenderServices()
             row.header:SetShown(isHeader)
             row.note:SetShown(isHeader)
             row.add:SetShown(isAdd)
+            row.addLib:SetShown(isAdd)
             row.check:SetShown((not isHeader and not isAdd) or headerCheck)
             row.fold:SetShown(isHeader and e.fold ~= nil and (e.foldAlways or e.get()) and true or false)
             row.invite:SetShown(e.setInvite ~= nil)
