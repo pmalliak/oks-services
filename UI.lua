@@ -1259,8 +1259,6 @@ local function BuildOptionsPage(parent)
     end, "Hides the side list and the OKS button when you are not in a city or inn (not resting), and stops reading chat (no requests, no invites, no whisper menu). Everything comes back on its own when you return. /svc opens the window anywhere.")
     Toggle(look, "Lock the side list", function() return db.trackerLocked end,
         function(v) if ns.SetTrackerLocked then ns.SetTrackerLocked(v) end end, "Also the lock icon in its title bar.")
-    Field(look, "Line height (Lines view)", 50, function() return db.lineHeight or 30 end,
-        function(v) if ns.SetLineHeight then ns.SetLineHeight(v) end end, "20 to 44. Default 30.")
     Field(look, "Background opacity (%)", 50, function() return db.trackerBgAlpha or 80 end, function(v)
         db.trackerBgAlpha = math.max(0, math.min(100, math.floor(tonumber(v) or 80)))
         if ns.TrackerLook then ns.TrackerLook() end

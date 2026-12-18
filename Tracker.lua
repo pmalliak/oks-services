@@ -196,12 +196,9 @@ local function BuildCompactRow(i)
     return row
 end
 
+-- Cards only: Panos dropped the Lines view (0.8.5). The one-line rows stay unused.
 local function IsCompact()
-    local mode = ns.DB().trackerMode or "auto"
-    if mode == "compact" then return true end
-    if mode == "full" then return false end
-    local w, h = frame:GetWidth() or W, frame:GetHeight() or H
-    return w >= h * 1.3
+    return false
 end
 
 -- Places the one-line rows for the current line height; buttons scale with it.
@@ -426,20 +423,11 @@ local function Build()
     local clear = S.IconButton(header, "Interface\\Buttons\\UI-RefreshButton", function() ns.ClearRequests() end,
         "Removes every request from the list.", "Clear")
     clear:SetPoint("RIGHT", open, "LEFT", -3, 0)
-    -- Auto picks one-line rows when the list is wide and short; click to force Lines or Cards.
-    frame.mode = S.IconButton(header, "Auto", function()
-        local db = ns.DB()
-        local m = db.trackerMode or "auto"
-        db.trackerMode = (m == "auto" and "compact") or (m == "compact" and "full") or "auto"
-        Fit()
-        Render()
-    end, "Auto: one line per request when the list is wide and short, cards when it is tall. Lines: always one line. Cards: always the bigger rows.", "Row style")
     -- Lock: stops moving and resizing. Bright when locked, faint when not.
     frame.lock = S.IconButton(header, "Interface\\PetBattles\\PetBattle-LockIcon", function()
         ns.SetTrackerLocked(not ns.DB().trackerLocked)
     end, "Locked: the side list cannot be moved or resized. Click to switch.", "Lock")
     frame.lock:SetPoint("RIGHT", clear, "LEFT", -3, 0)
-    frame.mode:SetPoint("RIGHT", frame.lock, "LEFT", -4, 0)
     -- Click to switch auto-invite on or off (the same master switch as in Options).
     frame.inv = S.IconButton(header, "Auto-inv", function()
         local db = ns.DB()
@@ -454,7 +442,7 @@ local function Build()
         ns.Changed()
         Render()
     end, "Auto-inv: people are invited as soon as they ask (for services with Auto-invite on). Manual: they are only listed and you click Invite. Click to switch.", "Invites")
-    frame.inv:SetPoint("RIGHT", frame.mode, "LEFT", -6, 0)
+    frame.inv:SetPoint("RIGHT", frame.lock, "LEFT", -6, 0)
     local yell = S.IconButton(header, "Yell", function(self) ns.YellClick(self) end,
         "Posts your enchanting or portals and water advert in Trade or as a yell (text in Options, Messages). Glows when the advert reminder is due: one click posts it.", "Advert")
     ns.AddAdvertButton(yell)
