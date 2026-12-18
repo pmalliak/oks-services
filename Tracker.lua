@@ -370,6 +370,7 @@ local function Render()
     local flag = not db.enabled and "  |cffff5555(off)|r" or ""
     frame.title:SetText(("Services  |cff9a9a9a(%d)|r%s"):format(#list, flag))
     if frame.preset and ns.Presets then frame.preset:SetText(ns.Presets.Label()) end
+    if frame.pause then frame.pause:SetText(db.paused and "|cffff5555Paused|r" or "Pause") end
     if frame.inv then
         frame.inv:SetText((db.clickInvite or not db.autoInvite) and "|cffff9933Manual|r" or "|cff66cc66Auto-inv|r")
     end
@@ -460,7 +461,10 @@ local function Build()
     yell:SetPoint("RIGHT", frame.inv, "LEFT", -6, 0)
     frame.preset = S.IconButton(header, "Preset", function(self) ns.Presets.Menu(self) end, ns.Presets and ns.Presets.TIP or "Named setups of the Services tab.", "Presets")
     frame.preset:SetPoint("RIGHT", yell, "LEFT", -6, 0)
-    frame.title:SetPoint("RIGHT", frame.preset, "LEFT", -4, 0)
+    frame.pause = S.IconButton(header, "Pause", function() ns.SetPaused(not ns.Paused()) end,
+        "Paused: requests are still listed, but nothing happens on its own: no auto-invite, no greeting, no wrong city kick, no answers to the whisper menu. Your own clicks work as usual. Click again to resume.", "Pause")
+    frame.pause:SetPoint("RIGHT", frame.preset, "LEFT", -6, 0)
+    frame.title:SetPoint("RIGHT", frame.pause, "LEFT", -4, 0)
 
     frame.empty = Text(frame, "GameFontDisableSmall", "CENTER")
     frame.empty:SetPoint("TOPLEFT", 12, -HEADER_H - 20)

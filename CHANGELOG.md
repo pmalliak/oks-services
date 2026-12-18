@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.4
+
+- Pause button on the side list bar (also /svc pause). While paused, requests are still listed but nothing is done on its own: no auto-invite, no greeting on join, no wrong city kick, no asking to join their group, no answers to the whisper menu. Your own clicks work as usual. Stays paused over /reload until you click it again.
+
 ## 0.8.3
 
 - Libram enchants: "Add libram enchants" on the Services tab (next to "Add custom service") adds the head and leg arcanums as custom services, switched off: Focus, Protection, Rapidity, and the lesser Constitution, Resilience, Rumination, Tenacity and Voracity. Tick the ones you offer.

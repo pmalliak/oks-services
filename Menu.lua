@@ -244,7 +244,7 @@ local function Help() return ("Whisper %s for my list, %s boots for one slot."):
 -- A whisper that starts with "!": true when it was one of ours.
 function Menu.Handle(text, sender, guid)
     local db = ns.DB()
-    if not db.menuOn then return false end
+    if not db.menuOn or db.paused then return false end
     local kind, args = Parse(text)
     if not kind then return false end
     local mats = kind == "mats"

@@ -571,8 +571,21 @@ function ns.InviteLabel(req)
     return "Invite"
 end
 
+-- Pause (side list bar, /svc pause): requests are still listed, but nothing is
+-- done on its own: no invite, no greeting, no wrong city kick, no menu answers.
+function ns.Paused() local db = ns.DB(); return db and db.paused and true or false end
+function ns.SetPaused(on)
+    ns.DB().paused = on and true or false
+    ns.Print(on and "Paused: requests are listed, nothing is done automatically." or "Running again.")
+    ns.Changed()
+end
+
 local function AutoInvite(req)
     local db = ns.DB()
+    if db.paused then
+        if req.status == "New" then SetStatus(req, "Paused") end
+        return
+    end
     if not db.autoInvite or db.clickInvite then return end
     local wants = false
     for _, f in ipairs(req.found) do
@@ -940,6 +953,7 @@ end
 
 function ns.CheckCity(req, tries)
     local db = ns.DB()
+    if db.paused then req.cityChecked = true return end
     -- One look only, in the first seconds after they join. Once they are in
     -- (and maybe walking to your portal) nothing here runs for them again.
     if not db.wrongCityKick or req.cityChecked then return end
@@ -997,7 +1011,7 @@ end
 -- then kicked), say your greeting. Waits up to 10 seconds for the check.
 function ns.GreetOnJoin(req, tries)
     local db = ns.DB()
-    if not db.greetOnJoin or req.greeted or not ns.UI then return end
+    if db.paused or not db.greetOnJoin or req.greeted or not ns.UI then return end
     tries = (tries or 0) + 1
     if db.wrongCityKick and not req.cityChecked and tries < 10 then
         return C_Timer.After(1, function() ns.GreetOnJoin(req, tries) end)
@@ -1255,7 +1269,7 @@ function ns.OnSystem(text)
                 -- solo, ask to join their group instead (once per request).
                 if e[2] == "In a group" and req.autoInvited and not req.joinAsked then
                     local db = ns.DB()
-                    if db.autoJoin and db.autoInvite and not (IsInGroup and IsInGroup()) then
+                    if db.autoJoin and db.autoInvite and not db.paused and not (IsInGroup and IsInGroup()) then
                         req.joinAsked = true
                         C_Timer.After(0.3, function() ns.RequestJoin(req, true) end)
                     end
@@ -1369,6 +1383,8 @@ SlashCmdList.OKSSERVICES = function(msg)
         if ns.SetButtonOnMinimap then ns.SetButtonOnMinimap(on) end
         if on and ns.ShowMinimapButton then ns.ShowMinimapButton(true) end
         ns.Print(on and "OKS button is on the minimap now. /svc minimap again puts it back." or "OKS button floats free again.")
+    elseif msg == "pause" then
+        ns.SetPaused(not ns.Paused())
     elseif msg == "lock" then
         local on = not ns.DB().trackerLocked
         if ns.SetTrackerLocked then ns.SetTrackerLocked(on) end
