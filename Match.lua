@@ -523,6 +523,8 @@ local OFFER_VERB = { can = true, will = true, ["do"] = true, make = true, craft 
 local SERVICE_TOKEN = { ENCH = true, TAILOR = true, PORT = true, WATER = true, FOOD = true }
 local BUYER_WORD = { pay = true, tip = true, buy = true, give = true, need = true, get = true, use = true }
 local WANT = { want = true, wants = true, need = true, needs = true, ["wanna"] = true }
+local MATS_WORD = { mats = true, materials = true, mat = true, tip = true, gold = true, more = true }
+local LEVELING = { lvling = true, leveling = true, levelling = true, lvlling = true, lvlin = true, skilling = true }
 local function OfferAd(line)
     local w, c = line.words, line.canon
     for i = 1, #w do
@@ -547,6 +549,12 @@ local function OfferAd(line)
         if w[i] == "free" and SERVICE_TOKEN[c[i + 1] or ""] then return true end
         -- "do you want to be like Rambo?", "do you need enchants?": talking to buyers
         if w[i] == "do" and (w[i + 1] == "you" or w[i + 1] == "u") and WANT[w[i + 2] or ""] then return true end
+        -- "if you need [enchant] lemme know", "if anyone wants a port": an offer
+        if w[i] == "if" and (w[i + 1] == "you" or w[i + 1] == "u" or w[i + 1] == "anyone" or w[i + 1] == "any1"
+            or w[i + 1] == "anybody" or w[i + 1] == "some1" or w[i + 1] == "someone") and WANT[w[i + 2] or ""]
+            and not (MATS_WORD[w[i + 3] or ""] or MATS_WORD[w[i + 4] or ""]) then return true end
+        -- "lvling enchanting", "leveling my tailoring": a crafter looking for customers
+        if LEVELING[w[i]] and (SERVICE_TOKEN[c[i + 1] or ""] or SERVICE_TOKEN[c[i + 2] or ""]) then return true end
         -- "get this enchant on you!", "get these enchants": an offer. Not "can i get this enchant".
         if w[i] == "get" and (w[i + 1] == "this" or w[i + 1] == "these") and SERVICE_TOKEN[c[i + 2] or ""] then
             local p = w[i - 1] or ""
