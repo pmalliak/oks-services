@@ -359,7 +359,8 @@ end
 
 local function RuleHits(line, rule)
     for _, t in ipairs(rule) do
-        if not Has(line, t) then return false end
+        -- A one-hand weapon enchant also goes on a two-hander: "2h" names its slot.
+        if not Has(line, t) and not (t == "WEAPON" and rule.slot == "WEAPON" and Has(line, "2H")) then return false end
     end
     -- Another slot named only blocks it when its own slot is not named too:
     -- "healing on neck and wrist" still asks for the bracer one.
@@ -418,7 +419,7 @@ function M.EnchantRules(name)
     -- Not when the line names another slot. A 2H enchant may be asked as "2h weapon".
     r.no, r.slot = {}, slot
     for _, other in ipairs(ALL_SLOTS) do
-        if other ~= slot and not (slot == "2H" and other == "WEAPON") then r.no[#r.no + 1] = other end
+        if other ~= slot and not (slot == "2H" and other == "WEAPON") and not (slot == "WEAPON" and other == "2H") then r.no[#r.no + 1] = other end
     end
     local rules = { r }
     -- The whole effect name also works without the slot: "holy power".
@@ -745,6 +746,11 @@ local function TooStrong(line, r)
             end
         end
         if other then return true end
+        -- A one-hand stat enchant on a two-hander ("15 agi on 2h") only counts
+        -- with its exact number: a bare "2h agility" means the two-hand enchant.
+        if line.set["2H"] and r.rules and r.rules[1] and r.rules[1].slot == "WEAPON" then
+            for t in pairs(r.effect) do if NEEDS_SLOT[t] then return true end end
+        end
     end
     return false
 end

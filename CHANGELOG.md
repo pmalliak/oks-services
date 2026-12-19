@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.9
+
+- One-hand weapon enchants also match requests for a two-hander: "crusader on my 2h", "+15 agil on 2h weap" (your Weapon - Agility +15). A stat enchant needs its exact number there; a bare "2h agility" still means the two-hand enchant.
+
 ## 0.8.8
 
 - Advert reminder: it only pings in a city or inn. On a flight path or out in the world it stays quiet and the Yell glow goes out; it pings again when you are back in a city.
