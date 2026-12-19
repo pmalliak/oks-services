@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.7
+
+- Side list: on a narrow list the title was squeezed into a dot at the left of the bar. It now shows "Services (3)" when it fits, just "(3)" when it does not, and nothing when even that has no room.
+
 ## 0.8.6
 
 - Side list: the Pause button is now just the pause symbol (two bars), red while paused. No word.

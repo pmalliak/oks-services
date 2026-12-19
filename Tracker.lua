@@ -365,7 +365,19 @@ local function Render()
     end
     local db = ns.DB()
     local flag = not db.enabled and "  |cffff5555(off)|r" or ""
-    frame.title:SetText(("Services  |cff9a9a9a(%d)|r%s"):format(#list, flag))
+    -- The title only shows when it fits: a narrow list used to squeeze it into a dot.
+    local full = ("Services  |cff9a9a9a(%d)|r%s"):format(#list, flag)
+    local short = ("|cff9a9a9a(%d)|r%s"):format(#list, flag)
+    local room = (frame.pause and frame.pause:GetLeft() and frame.header:GetLeft())
+        and (frame.pause:GetLeft() - frame.header:GetLeft() - 12) or 999
+    local function Wide(t)
+        frame.title:SetText(t)
+        local w = frame.title.GetUnboundedStringWidth and frame.title:GetUnboundedStringWidth()
+        return w or (#t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") * 6)
+    end
+    if Wide(full) > room then
+        if Wide(short) > room then frame.title:SetText("") end
+    end
     if frame.preset and ns.Presets then frame.preset:SetText(ns.Presets.Label()) end
     if frame.pause then frame.pause:Paint() end
     if frame.inv then
