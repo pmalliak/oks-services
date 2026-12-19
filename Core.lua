@@ -713,7 +713,15 @@ end
 if C_Timer and C_Timer.NewTicker then
     C_Timer.NewTicker(1, function()
         local a = ns.advert
-        if not a.kind or a.ready or time() < a.due or not OKSServicesDB then return end
+        if not a.kind or not OKSServicesDB then return end
+        -- Only in a city or inn, and not on a flight path: outside it waits,
+        -- and a glow that was already on goes out until you are back.
+        local away = (IsResting and not IsResting()) or (UnitOnTaxi and UnitOnTaxi("player"))
+        if a.ready then
+            if away then a.ready = false; ns.SetAdvertGlow(false) end
+            return
+        end
+        if away or time() < a.due then return end
         -- Not while fighting or inside a dungeon: it waits until you are out.
         if UnitAffectingCombat and UnitAffectingCombat("player") then return end
         if IsInInstance and IsInInstance() then return end

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.8
+
+- Advert reminder: it only pings in a city or inn. On a flight path or out in the world it stays quiet and the Yell glow goes out; it pings again when you are back in a city.
+
 ## 0.8.7
 
 - Side list: on a narrow list the title was squeezed into a dot at the left of the bar. It now shows "Services (3)" when it fits, just "(3)" when it does not, and nothing when even that has no room.
