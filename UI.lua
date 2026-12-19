@@ -432,13 +432,17 @@ local function Thank(req)
     -- Party chat only when they are alone with you (shift here means kick, not party chat).
     local chan, prefix = "WHISPER", "/w " .. req.full .. " "
     -- With shift it stays a whisper: the kick ends the party before a party line arrives.
-    local kicking = IsShiftKeyDown and IsShiftKeyDown() and ns.InGroup(req.name)
+    -- Portals: a plain click kicks too (they are done once the portal is up).
+    local portalOnly = db.thankKickPortal ~= false and #(req.found or {}) > 0
+    for _, f in ipairs(req.found or {}) do if f.group ~= "portal" then portalOnly = false end end
+    local kick = ((IsShiftKeyDown and IsShiftKeyDown()) or portalOnly) and ns.InGroup(req.name)
+    local kicking = kick
     if db.linkParty ~= false and not kicking and OnlyThem(req) then chan, prefix = "PARTY", "/p " end
     local ok = send and pcall(send, msg, chan, nil, chan == "WHISPER" and req.full or nil)
     if not ok and ChatFrame_OpenChat then ChatFrame_OpenChat(prefix .. msg) end
     req.status = "Thanked"
     -- Shift-click: also removes them from the group (the click is yours, so the game allows it).
-    if IsShiftKeyDown and IsShiftKeyDown() and ns.InGroup(req.name) then Kick(req) end
+    if kick then Kick(req) end
     if db.thankRemove then
         C_Timer.After(2, function() ns.RemoveRequest(req) end)
     end
@@ -1209,6 +1213,7 @@ local function BuildOptionsPage(parent)
     every:SetNumeric(true)
     Field(msg, "Thanks", 230, function() return db.thanks end, function(v) db.thanks = v end, "Sent by the Thanks button. Shift-click Thanks to also remove them from the group.")
     Toggle(msg, "Thanks also clears the request", function() return db.thankRemove end, function(v) db.thankRemove = v end)
+    Toggle(msg, "Thanks on a portal request also removes them from the group (no shift needed)", function() return db.thankKickPortal ~= false end, function(v) db.thankKickPortal = v end)
     Sub(msg, "Whisper, per service (empty: the default)")
     db.whispers = db.whispers or {}
     for _, w in ipairs({
