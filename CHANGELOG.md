@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.6
+
+- Side list: the Pause button is now just the pause symbol (two bars), red while paused. No word.
+
 ## 0.8.5
 
 - Side list: cards only. The Lines view, its Auto/Lines/Cards button on the bar and the "Line height" option are gone.
