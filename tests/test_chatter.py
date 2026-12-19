@@ -85,4 +85,11 @@ for t, want in [("LF weapon crusader and bracer spellpower", True), ("LF spellpo
                 ("LF enchanter for bracer spell power pls", False), ("lf ench bracer sp and bracer stam", True)]:
     got = L.eval('miss')(t) is not None; flag = "ok " if got == want else "BAD"; bad += got != want
     print(flag, "missing", repr(t), "->", L.eval('miss')(t))
+# Sellers talking to buyers: "if you need X lemme know", "lvling enchanting".
+for t, want in [("SW, lvling enchanting, if you need |cffffd000|Henchant:13933|h[Enchanting: Enchant Shield - Greater Stamina]|h|r lemme know, 2g (i have the mats)", True),
+                ("if anyone needs a port to IF pst", True), ("leveling my tailoring, cheap bags", True),
+                ("LF enchanter crusader, i bring mats if you need more", False),
+                ("LF enchanter shield stamina, will tip", False)]:
+    got = bool(L.eval('ns.Match.Ignored')(L.eval('ns.Match.Read')(t), "")); flag = "ok " if got == want else "BAD"; bad += got != want
+    print(flag, "seller", repr(t), "->", got)
 sys.exit(1 if bad else 0)

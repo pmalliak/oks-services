@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.13
+
+- Another enchanter's offer "lvling enchanting, if you need [Enchant Shield - Greater Stamina] lemme know, 2g (i have the mats)" is no longer listed. "if you need / if anyone wants ..." and "leveling enchanting / tailoring" now read as a seller.
+
 ## 0.8.12
 
 - "LF Enchanter [Idol of Swiftness]" no longer counts as a general enchanter request: a linked idol, libram, totem, trinket or wand names gear that none of your enchants go on.
