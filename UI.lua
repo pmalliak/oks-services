@@ -16,7 +16,7 @@ local reqOffset, svcOffset = 0, 0
 
 local STATUS_COLOR = {
     New = "ffffffff", Invited = "ff33bbff", Joined = "ff33ff66", ["In group"] = "ff33ff66",
-    Declined = "ffff5555", ["In a group"] = "ffff9933", ["Join asked"] = "ff33bbff", ["Not sure"] = "ffbbbbbb", Paused = "ffff5555", ["Not all"] = "ffff9933", Manual = "ffbbbbbb", ["Invited before"] = "ffbbbbbb", ["Wrong city"] = "ffff7744", ["Wrong city, kick"] = "ffff7744", ["Not found"] = "ffff5555", Left = "ff999999",
+    Declined = "ffff5555", ["In a group"] = "ffff9933", ["Join asked"] = "ff33bbff", ["Not sure"] = "ffbbbbbb", Paused = "ffff5555", ["Not all"] = "ffff9933", ["No city"] = "ffbbbbbb", Manual = "ffbbbbbb", ["Invited before"] = "ffbbbbbb", ["Wrong city"] = "ffff7744", ["Wrong city, kick"] = "ffff7744", ["Not found"] = "ffff5555", Left = "ff999999",
     ["Group full"] = "ffff9933", ["Raid full"] = "ffff9933", ["Not leader"] = "ffff9933", Error = "ffff5555",
     Thanked = "ffff80ff", Greeted = "ffffd100",
 }
@@ -660,7 +660,7 @@ local function SvcEntries()
             set = function(v) s.portal.cities[city] = v end }
     end
     list[#list + 1] = { kind = "toggle", indent = 1, label = "Portal asked without a city",
-        tip = "\"LF mage port\" with no city named.",
+        tip = "\"LF mage port\" with no city named. Listed, never auto-invited: invites once they whisper a city.",
         get = function() return s.portal.anyCity end, set = function(v) s.portal.anyCity = v end }
     Group("water", "Water", "Conjured water requests. Separate from food.")
     Group("food", "Food", "Conjured food requests. Separate from water.")

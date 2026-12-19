@@ -587,9 +587,17 @@ local function AutoInvite(req)
         return
     end
     if not db.autoInvite or db.clickInvite then return end
-    local wants = false
+    local wants, noCity = false, false
     for _, f in ipairs(req.found) do
-        if GroupInvites(f.group) then wants = true end
+        -- "Portal" with no city named is often a question ("is there a tip for
+        -- mage TP?"): never an invite. It stays listed, and a whisper back that
+        -- names a city invites them then.
+        if f.id == "portal:any" then noCity = true
+        elseif GroupInvites(f.group) then wants = true end
+    end
+    if not wants and noCity then
+        if req.status == "New" then SetStatus(req, "No city") end
+        return
     end
     -- Their service has its Auto-invite switch off (Services tab): say so on
     -- the card, so it does not look like a missed invite.
@@ -1105,6 +1113,11 @@ function ns.FollowUp(req, more, text)
     Merge(req, more)
     req.reply = text
     req.time = time()
+    -- They named the city now: invite as for a fresh request.
+    if req.status == "No city" then
+        req.status = "New"
+        AutoInvite(req)
+    end
     ns.Changed()
 end
 

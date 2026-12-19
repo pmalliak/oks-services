@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.11
+
+- A portal request with no city named ("LF mage port", "is there a tip for mage TP?") is never auto-invited. It stays in the list with the status "No city", and you can still invite by hand. If they whisper you a city, they are invited then.
+
 ## 0.8.10
 
 - Thanks on a portal request thanks them and removes them from the group in one plain click (no shift). Other requests keep shift-click for the kick. Switch: Options, Messages.
