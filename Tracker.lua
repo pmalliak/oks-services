@@ -367,7 +367,7 @@ local function Render()
     local flag = not db.enabled and "  |cffff5555(off)|r" or ""
     frame.title:SetText(("Services  |cff9a9a9a(%d)|r%s"):format(#list, flag))
     if frame.preset and ns.Presets then frame.preset:SetText(ns.Presets.Label()) end
-    if frame.pause then frame.pause:SetText(db.paused and "|cffff5555Paused|r" or "Pause") end
+    if frame.pause then frame.pause:Paint() end
     if frame.inv then
         frame.inv:SetText((db.clickInvite or not db.autoInvite) and "|cffff9933Manual|r" or "|cff66cc66Auto-inv|r")
     end
@@ -449,8 +449,37 @@ local function Build()
     yell:SetPoint("RIGHT", frame.inv, "LEFT", -6, 0)
     frame.preset = S.IconButton(header, "Preset", function(self) ns.Presets.Menu(self) end, ns.Presets and ns.Presets.TIP or "Named setups of the Services tab.", "Presets")
     frame.preset:SetPoint("RIGHT", yell, "LEFT", -6, 0)
-    frame.pause = S.IconButton(header, "Pause", function() ns.SetPaused(not ns.Paused()) end,
-        "Paused: requests are still listed, but nothing happens on its own: no auto-invite, no greeting, no wrong city kick, no answers to the whisper menu. Your own clicks work as usual. Click again to resume.", "Pause")
+    -- Pause: two bars, no word. Grey while running, red while paused.
+    do
+        local b = CreateFrame("Button", nil, header)
+        b:SetSize(16, 16)
+        b.bars = {}
+        for k = 1, 2 do
+            local t = b:CreateTexture(nil, "ARTWORK")
+            t:SetSize(3, 10)
+            t:SetPoint("CENTER", k == 1 and -3 or 3, 0)
+            b.bars[k] = t
+        end
+        function b:Paint()
+            local on = ns.DB().paused
+            for _, t in ipairs(self.bars) do
+                if on then t:SetColorTexture(1, 0.33, 0.33, 1)
+                elseif self.over then t:SetColorTexture(1, 1, 1, 1)
+                else t:SetColorTexture(0.6, 0.6, 0.62, 1) end
+            end
+        end
+        b:SetScript("OnClick", function() ns.SetPaused(not ns.Paused()) end)
+        b:SetScript("OnEnter", function(self)
+            self.over = true; self:Paint()
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(ns.DB().paused and "Paused" or "Pause", 1, 1, 1)
+            GameTooltip:AddLine("Paused (red): requests are still listed, but nothing happens on its own: no auto-invite, no greeting, no wrong city kick, no answers to the whisper menu. Your own clicks work as usual. Click again to resume.", nil, nil, nil, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function(self) self.over = nil; self:Paint(); GameTooltip_Hide() end)
+        frame.pause = b
+        b:Paint()
+    end
     frame.pause:SetPoint("RIGHT", frame.preset, "LEFT", -6, 0)
     frame.title:SetPoint("RIGHT", frame.pause, "LEFT", -4, 0)
 
