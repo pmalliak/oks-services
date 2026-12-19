@@ -85,6 +85,9 @@ local EQUIP_SLOT = {
     INVTYPE_WEAPON = "WEAPON", INVTYPE_WEAPONMAINHAND = "WEAPON", INVTYPE_WEAPONOFFHAND = "WEAPON",
 }
 
+local NOT_GEAR = { INVTYPE_NON_EQUIP = true, INVTYPE_NON_EQUIP_IGNORE = true, INVTYPE_BAG = true,
+    INVTYPE_QUIVER = true, INVTYPE_AMMO = true, INVTYPE_PROFESSION_TOOL = true, INVTYPE_PROFESSION_GEAR = true }
+
 -- Portal cities. Short names that are also English words ("if") only count
 -- next to a portal word or "to": "port to if" yes, "pst if you can" no.
 local CITY_WORDS = {
@@ -253,7 +256,10 @@ function M.Read(text)
         for id in pairs(items) do
             local ok, _, _, _, loc = pcall(info or error, id)
             local slot = ok and EQUIP_SLOT[loc or ""]
-            if slot then set[slot] = true end
+            if slot then set[slot] = true
+            -- Gear in a slot no enchant of yours can go on (idol, libram, totem,
+            -- trinket, wand...): still a slot, so not a plain "LF enchanter".
+            elseif ok and type(loc) == "string" and loc:find("^INVTYPE_") and not NOT_GEAR[loc] then set.OTHERSLOT = true end
         end
     end
     -- "4 stat enchant": all stats is only ever a chest enchant, so it names the chest.
@@ -849,6 +855,7 @@ function M.Find(line, services)
     -- no neck enchant: a line that names a slot asks for that slot.
     local namesSlot = false
     for _, slot in ipairs(ALL_SLOTS) do if Has(line, slot) then namesSlot = true end end
+    if Has(line, "OTHERSLOT") then namesSlot = true end
     -- Same for a line that names an effect ("4 stat enchant", "lf agility
     -- enchant"): they want that enchant, and none of yours matched it.
     local namesEffect = false

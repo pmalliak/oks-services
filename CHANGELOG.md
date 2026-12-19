@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.12
+
+- "LF Enchanter [Idol of Swiftness]" no longer counts as a general enchanter request: a linked idol, libram, totem, trinket or wand names gear that none of your enchants go on.
+
 ## 0.8.11
 
 - A portal request with no city named ("LF mage port", "is there a tip for mage TP?") is never auto-invited. It stays in the list with the status "No city", and you can still invite by hand. If they whisper you a city, they are invited then.
