@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.10
+
+- Thanks on a portal request thanks them and removes them from the group in one plain click (no shift). Other requests keep shift-click for the kick. Switch: Options, Messages.
+
 ## 0.8.9
 
 - One-hand weapon enchants also match requests for a two-hander: "crusader on my 2h", "+15 agil on 2h weap" (your Weapon - Agility +15). A stat enchant needs its exact number there; a bare "2h agility" still means the two-hand enchant.
