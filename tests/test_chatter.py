@@ -92,4 +92,13 @@ for t, want in [("SW, lvling enchanting, if you need |cffffd000|Henchant:13933|h
                 ("LF enchanter shield stamina, will tip", False)]:
     got = bool(L.eval('ns.Match.Ignored')(L.eval('ns.Match.Read')(t), "")); flag = "ok " if got == want else "BAD"; bad += got != want
     print(flag, "seller", repr(t), "->", got)
+# Skill words: "165 mining" is the profession, not the glove enchant.
+L.execute("""
+svc3 = { recipes = { { id = 1, group = "enchanting", label = "Gloves - Mining", rules = ns.Match.EnchantRules("Enchant Gloves - Mining") },
+  { id = 2, group = "enchanting", label = "Gloves - Advanced Mining", rules = ns.Match.EnchantRules("Enchant Gloves - Advanced Mining") } }, custom = {} }
+function skill(t) return #ns.Match.Find(ns.Match.Read(t), svc3) > 0 end""")
+for t, want in [("Anyone with 165 mining? I need some steel smelt.", False), ("LF miner with mining 200", False),
+                ("LF mining on gloves", True), ("WTB mining enchant", True), ("lf enchanter gloves advanced mining", True)]:
+    got = L.eval('skill')(t); flag = "ok " if got == want else "BAD"; bad += got != want
+    print(flag, "skill", repr(t), "->", got)
 sys.exit(1 if bad else 0)
