@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.14
+
+- Two prices per recipe (Services tab, Mats+Fee column): left-click the button for your fee, right-click for what you ask for your own BoP mats. The button shows them as "10+5g".
+- BoP mats price only: your line says "10g for the BoP mats + optional tip." Both: "10g BoP mats + 5g fee = 15g." Fee only: as before. All three lines can be changed in Options, Messages ({bop}, {fee}, {total}).
+- The whisper menu shows the same prices in its lists, materials answer and order answer.
+
 ## 0.8.13
 
 - Another enchanter's offer "lvling enchanting, if you need [Enchant Shield - Greater Stamina] lemme know, 2g (i have the mats)" is no longer listed. "if you need / if anyone wants ..." and "leveling enchanting / tailoring" now read as a seller.

@@ -138,10 +138,14 @@ local function Fee(e)
     return ns.FeeOf and ns.FeeText(ns.FeeOf(e.id))
 end
 
+local function Cost(e)
+    return ns.CostText and ns.CostText(ns.FeeOf(e.id), ns.BopOf(e.id))
+end
+
 local function Short(e)
     local name = e.label:gsub("^.- %- ", "")
-    local fee = Fee(e)
-    fee = fee and (" (" .. fee .. " fee)") or ""
+    local fee = ns.CostText and ns.CostText(ns.FeeOf(e.id), ns.BopOf(e.id))
+    fee = fee and (" (" .. fee .. ")") or ""
     if e.amount and e.effect then
         for t in pairs(e.effect) do
             if ns.Match.IsStat(t) then return ("%s +%d%s"):format(name, e.amount, fee) end
@@ -284,7 +288,7 @@ function Menu.Handle(text, sender, guid)
             Reply(sender, Named(e) .. ": I do not have the materials list at hand, ask me.")
         else
             Reply(sender, ("%s: %s%s%s"):format(Named(e), line, total and ("  (about " .. Gold(total) .. " at the auction house)") or "",
-                Fee(e) and ("  My fee: " .. Fee(e) .. ".") or ""))
+                Cost(e) and ("  My price: " .. Cost(e) .. ".") or ""))
         end
         Reply(sender, ("To order: %s %s %d"):format(Cmd("order"), word, n))
         return true
@@ -297,8 +301,9 @@ function Menu.Handle(text, sender, guid)
     local fee = Fee(e)
     if text:find("{fee}", 1, true) then
         text = text:gsub("{fee}", fee or "no")
-    elseif fee then
-        text = text .. " Fee: " .. fee .. "."
+        if ns.BopOf(e.id) then text = text .. " Price: " .. Cost(e) .. "." end
+    elseif Cost(e) then
+        text = text .. " Price: " .. Cost(e) .. "."
     end
     Reply(sender, (text:gsub("{enchant}", (Named(e):gsub("%%", "%%%%")))), true)
     return true
