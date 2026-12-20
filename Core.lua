@@ -1207,7 +1207,25 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
             for _, f in ipairs(more) do
                 if f.id ~= "enchAny" and f.id ~= "tailorAny" and f.id ~= "portal:any" then named = true end
             end
+            -- People type it in pieces ("25 agi", then "wep"): read the last few
+            -- lines of theirs together too.
+            local now = time()
+            req.partyBuf = req.partyBuf or {}
+            local buf = req.partyBuf
+            while buf[1] and (now - buf[1].t > 90 or #buf >= 4) do table.remove(buf, 1) end
+            buf[#buf + 1] = { t = now, text = text }
+            if not named and #buf > 1 then
+                local parts = {}
+                for _, b in ipairs(buf) do parts[#parts + 1] = b.text end
+                local joined = table.concat(parts, " ")
+                local both = ns.Match.Find(ns.Match.Read(context .. joined), services)
+                for _, f in ipairs(both) do
+                    if f.id ~= "enchAny" and f.id ~= "tailorAny" and f.id ~= "portal:any" then named = true end
+                end
+                if named then more, text = both, joined end
+            end
             if not named then return end
+            req.partyBuf = nil
         end
         ns.FollowUp(req, more, text)
         return

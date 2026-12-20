@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.19
+
+- Party chat typed in pieces is read together: "25 agi" and then "wep" from someone who joined now finds 2H Weapon - Agility, so Link is ready.
+- "25 agi weapon" can mean the two-hand enchant: plain "weapon" names the 2H slot too (not with "1h"), and the number picks the right recipe.
+
 ## 0.8.18
 
 - "Anyone with 165 mining? I need some steel smelt." no longer matches Gloves - Mining. Mining, herbalism, skinning, fishing and riding only count as an enchant with the slot ("mining on gloves") or an enchant word ("mining enchant").

@@ -366,7 +366,11 @@ end
 local function RuleHits(line, rule)
     for _, t in ipairs(rule) do
         -- A one-hand weapon enchant also goes on a two-hander: "2h" names its slot.
-        if not Has(line, t) and not (t == "WEAPON" and rule.slot == "WEAPON" and Has(line, "2H")) then return false end
+        -- And "25 agi wep" can mean the two-hand enchant: plain "weapon" names
+        -- its slot too, unless they say one-hand. The number then picks the right one.
+        if not Has(line, t) and not (t == "WEAPON" and rule.slot == "WEAPON" and Has(line, "2H"))
+            and not (t == "2H" and rule.slot == "2H" and Has(line, "WEAPON")
+                and not (line.set["1h"] or line.set.mh or line.set["1hand"] or line.set.onehand or line.set.dagger or line.set.dual)) then return false end
     end
     -- Another slot named only blocks it when its own slot is not named too:
     -- "healing on neck and wrist" still asks for the bracer one.
