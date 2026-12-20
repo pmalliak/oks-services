@@ -393,7 +393,11 @@ end
 -- Words too common to name an enchant alone: they still need the slot.
 local COMMON = {}
 for w in ([[holy shadow fire frost nature arcane power damage spell spells attack weapon
-    minor lesser greater superior major speed resistance protection blocking]]):gmatch("%S+") do COMMON[w] = true end
+    minor lesser greater superior major speed resistance protection blocking
+    mining herbalism skinning fishing riding]]):gmatch("%S+") do COMMON[w] = true end
+-- Profession and skill words: "anyone with 165 mining?" is about the skill.
+-- They name the glove enchant only with the slot or an enchant word.
+local SKILL_WORD = { mining = true, herbalism = true, skinning = true, fishing = true, riding = true }
 local function DistinctName(t)
     return type(t) == "string" and #t >= 6 and t == t:lower() and not COMMON[t] and not NEEDS_SLOT[t]
 end
@@ -437,6 +441,10 @@ function M.EnchantRules(name)
     if #full >= 2 and needsSlot then
         full.no, full.slot = r.no, slot
         rules[2] = full
+    end
+    -- "LF mining enchant": a skill word with an enchant word, no slot needed.
+    if #tokens == 1 and SKILL_WORD[tokens[1]] then
+        rules[#rules + 1] = { "ENCH", tokens[1], no = r.no, slot = slot }
     end
     return rules
 end

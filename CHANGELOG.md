@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.18
+
+- "Anyone with 165 mining? I need some steel smelt." no longer matches Gloves - Mining. Mining, herbalism, skinning, fishing and riding only count as an enchant with the slot ("mining on gloves") or an enchant word ("mining enchant").
+
 ## 0.8.17
 
 - No wrong city check for people you invite yourself with the Invite button. It still runs for auto-invites.
