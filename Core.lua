@@ -571,6 +571,8 @@ function ns.Invite(req, byHand)
     end
     lastInvite[req.key] = time()
     req.invited = time()
+    -- Invited by your own click: no wrong city check for them (you chose to).
+    req.byHand = byHand and true or nil
     SetStatus(req, "Invited")
 end
 
@@ -1002,6 +1004,7 @@ function ns.CheckCity(req, tries)
     if not ns.CityHere() or not ns.InGroup(req.name) then req.cityChecked = true return end
     -- Recipes you travel for (Services tab, "I travel"): never kicked for being elsewhere.
     if ns.Travels(req) then req.cityChecked = true return end
+    if req.byHand then req.cityChecked = true return end
     local same, how, where = ns.SameZone(req)
     ns.LookTown(req)
     if same == nil then

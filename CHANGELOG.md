@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.17
+
+- No wrong city check for people you invite yourself with the Invite button. It still runs for auto-invites.
+
 ## 0.8.16
 
 - Services tab: two price buttons per recipe, each in its own column: "BoP mats" and "Fee".
