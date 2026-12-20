@@ -111,7 +111,7 @@ local function Fill(fmt, req, what)
 end
 
 -- The whisper line for this request's service, filled in.
-local function ServiceLine(req)
+local function ServiceLine(req, what)
     local db = ns.DB()
     local labels, fmt = {}, nil
     for _, f in ipairs(req.found) do
@@ -142,7 +142,10 @@ local function ServiceLine(req)
         if not line:find("{fee}", 1, true) then line = line .. " Fee: {fee}." end
         fmt = line:gsub("{fee}", fee)
     end
-    return Fill(fmt or db.whisper, req, table.concat(labels, ", ")), table.concat(labels, ", ")
+    -- `what` (the recipe links) takes the place of the names; false when the line has no %s for it.
+    local line = fmt or db.whisper
+    if what and not (line or ""):find("%%s") then return nil end
+    return Fill(line, req, what or table.concat(labels, ", ")), table.concat(labels, ", ")
 end
 
 function ns.QuickReplies()
@@ -369,7 +372,7 @@ local function LinkToChat(req, cands)
         if l then parts[#parts + 1] = l end
     end
     if #parts == 0 then return end
-    local text = table.concat(parts, " ") .. " " .. (ServiceLine(req) or "")
+    local text = ServiceLine(req, table.concat(parts, " ")) or (table.concat(parts, " ") .. " " .. (ServiceLine(req) or ""))
     local _, prefix = Channel(req, true)
     if ChatFrame_OpenChat then ChatFrame_OpenChat(prefix .. text)
     elseif ChatFrameUtil and ChatFrameUtil.OpenChat then ChatFrameUtil.OpenChat(prefix .. text) end
@@ -384,8 +387,13 @@ local function LinkWithLine(req, cands)
         if l then parts[#parts + 1] = l end
     end
     if #parts == 0 then return end
-    local links, line = table.concat(parts, " "), (ServiceLine(req) or "")
+    local links = table.concat(parts, " ")
     local chan = Channel(req, true)
+    -- The link stands where the name would be, so the recipe is said once:
+    -- "[Enchant Boots - Agility]: your mats + 10g fee".
+    local one = ServiceLine(req, links)
+    if one and #one <= 255 then return Send(req, one, chan) end
+    local line = ServiceLine(req) or ""
     if line == "" then return Send(req, links, chan) end
     if #links + 1 + #line <= 255 then return Send(req, links .. " " .. line, chan) end
     Send(req, links, chan)

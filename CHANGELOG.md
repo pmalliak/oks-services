@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.15
+
+- Link: the recipe is said once. The clickable link now stands where the name was: "[Enchant 2H Weapon - Spellblasting]: your mats + 10g fee" instead of the link followed by the name again.
+
 ## 0.8.14
 
 - Two prices per recipe (Services tab, Mats+Fee column): left-click the button for your fee, right-click for what you ask for your own BoP mats. The button shows them as "10+5g".
