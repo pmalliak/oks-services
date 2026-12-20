@@ -6,6 +6,7 @@ local W, H = 740, 600
 local REQ_ROW_H, REQ_ROWS, REQ_MAX = 46, 8, 20
 local SVC_ROW_H, SVC_ROWS, SVC_MAX = 22, 16, 44
 local SVC_COL_FEE = -222   -- right edge of the Fee button
+local SVC_COL_BOP = -272   -- right edge of the BoP mats button
 local SVC_COL_INVITE, SVC_COL_TRAVEL = -170, -90   -- right edge of the switch, from the row's right
 local MIN_W, MIN_H, MAX_W, MAX_H = 680, 560, 1400, 1000
 local RUNE_OF_PORTALS = 17032
@@ -122,25 +123,20 @@ local function ServiceLine(req, what)
         if not fmt and own and own ~= "" then fmt = own end
     end
     -- Something they ask has a fee (Services tab): the fee line replaces the usual one.
-    -- BoP mats price only: its own line, tips still welcome. Both: the two and their sum.
+    -- BoP mats price only: its own line, tips still welcome. With a fee too:
+    -- the two are added and said as one fee.
     local feeG, bopG = 0, 0
     if ns.ReqParts then feeG, bopG = ns.ReqParts(req) end
-    local fee, bop = ns.FeeText(feeG), ns.FeeText(bopG)
     local function Own(v, default) return (v and strtrim(v) ~= "") and v or default end
-    if fee and bop then
-        local line = Own(db.bothLine, "%s: {bop} BoP mats + {fee} fee = {total}.")
-        if not (line:find("{total}", 1, true) or (line:find("{fee}", 1, true) and line:find("{bop}", 1, true))) then
-            line = line .. " {bop} + {fee} = {total}."
-        end
-        fmt = line:gsub("{fee}", fee):gsub("{bop}", bop):gsub("{total}", ns.FeeText(feeG + bopG))
-    elseif bop then
-        local line = Own(db.bopLine, "%s: {bop} for the BoP mats + optional tip.")
-        if not line:find("{bop}", 1, true) then line = line .. " BoP mats: {bop}." end
-        fmt = line:gsub("{bop}", bop)
-    elseif fee then
+    if feeG > 0 then
+        local fee = ns.FeeText(feeG + bopG)
         local line = Own(db.feeLine, "%s: bring the mats, + {fee} fee.")
         if not line:find("{fee}", 1, true) then line = line .. " Fee: {fee}." end
         fmt = line:gsub("{fee}", fee)
+    elseif bopG > 0 then
+        local line = Own(db.bopLine, "%s: {bop} for the BoP mats + optional tip.")
+        if not line:find("{bop}", 1, true) then line = line .. " BoP mats: {bop}." end
+        fmt = line:gsub("{bop}", ns.FeeText(bopG))
     end
     -- `what` (the recipe links) takes the place of the names; false when the line has no %s for it.
     local line = fmt or db.whisper
@@ -829,26 +825,23 @@ local function BuildSvcRow(page, i)
     row.travel:SetPoint("RIGHT", row, "RIGHT", SVC_COL_TRAVEL, 0)
     Tooltip(row.travel, "I travel", "On: someone who asks for this and joins from another city is not kicked by the wrong city check. For services or recipes you go to them for.")
     Tooltip(row.invite, "Auto-invite", "On: people asking for this are invited right away. Off: they are only listed and you click Invite.\n\nNeeds \"Invite automatically\" on in Options (or the Auto-invite button on the Requests tab).")
-    row.price = Button(row, "-", 58, function(_, button)
-        local e = row.entry
-        if not (e and e.setPrice) then return end
-        if button == "RightButton" and e.setBop then
-            local cur = e.bop()
-            Ask(("What you ask for your own BoP mats in %s, in gold (2.5 = 2g 50s). Clear it or type 0 for none."):format(e.label), cur and tostring(cur) or "", function(v)
-                e.setBop(tonumber((v or ""):match("%d+%.?%d*")))
+    local function PriceButton(get, set, prompt)
+        return Button(row, "-", 46, function()
+            local e = row.entry
+            if not (e and e[set]) then return end
+            local cur = e[get]()
+            Ask(prompt:format(e.label), cur and tostring(cur) or "", function(v)
+                e[set](tonumber((v or ""):match("%d+%.?%d*")))
                 ns.Changed()
             end)
-            return
-        end
-        local cur = e.price()
-        Ask(("Your fee for %s, in gold (2.5 = 2g 50s). Clear it or type 0 for no fee."):format(e.label), cur and tostring(cur) or "", function(v)
-            e.setPrice(tonumber((v or ""):match("%d+%.?%d*")))
-            ns.Changed()
         end)
-    end)
-    row.price:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    end
+    row.price = PriceButton("price", "setPrice", "Your fee for %s, in gold (2.5 = 2g 50s). Clear it or type 0 for no fee.")
     row.price:SetPoint("RIGHT", row, "RIGHT", SVC_COL_FEE, 0)
-    Tooltip(row.price, "Prices", "Left-click: your fee for this recipe. Right-click: what you ask for your own BoP mats in it.\n\nShown as \"mats + fee\", for example 10+5g. BoP mats only: your line says the mats price and that a tip is optional. Both: it says the two and their sum. Fee only: the fee instead of tips.")
+    Tooltip(row.price, "Fee", "Your fee for this recipe. Your whisper line and the whisper menu then say the fee instead of tips. Click to set or clear.")
+    row.bop = PriceButton("bop", "setBop", "What you ask for your own BoP mats in %s, in gold (2.5 = 2g 50s). Clear it or type 0 for none.")
+    row.bop:SetPoint("RIGHT", row, "RIGHT", SVC_COL_BOP, 0)
+    Tooltip(row.bop, "BoP mats", "What you ask for your own BoP mats in this recipe. Alone: your line says the mats price and that a tip is optional. With a fee too: the two are added and shown as one fee. Click to set or clear.")
     row.keys = Button(row, "Words", 60, function()
         local e = row.entry
         if not e then return end
@@ -935,12 +928,14 @@ local function RenderServices()
             row.invite:SetShown(e.setInvite ~= nil)
             row.travel:SetShown(e.setTravel ~= nil)
             row.price:SetShown(e.setPrice ~= nil)
+            row.bop:SetShown(e.setBop ~= nil)
             if e.setPrice then
-                local fee, bop = ns.FeeText(e.price()), e.bop and ns.FeeText(e.bop())
-                local text = fee
-                -- "10+5g": BoP mats (blue) + fee (gold). "10g+": BoP mats only.
-                if bop then text = "|cff66bbff" .. bop:gsub("g$", "") .. "|r+" .. (fee or "") end
-                row.price:SetText(text and ("|cffffd100" .. text .. "|r") or "|cff777777-|r")
+                local fee = ns.FeeText(e.price())
+                row.price:SetText(fee and ("|cffffd100" .. fee .. "|r") or "|cff777777-|r")
+            end
+            if e.setBop then
+                local bop = ns.FeeText(e.bop())
+                row.bop:SetText(bop and ("|cff66bbff" .. bop .. "|r") or "|cff777777-|r")
             end
             if e.setTravel then row.travel:SetChecked(e.travel() and true or false) end
             row.bg:SetColorTexture(1, 1, 1, isHeader and (e.indent and 0.035 or 0.07) or 0)
@@ -990,7 +985,8 @@ local function BuildServicesPage(parent)
         f:EnableMouse(true)
         Tooltip(f, text, tip)
     end
-    Col("Mats+Fee", SVC_COL_FEE + 6, "Your prices per recipe. Left-click the button in a row for your fee, right-click for the price of your own BoP mats.")
+    Col("Fee", SVC_COL_FEE + 12, "Your fee per recipe. Click the button in a row to set it.")
+    Col("BoP mats", SVC_COL_BOP + 12, "What you ask for your own BoP mats in a recipe. With a fee too, the two are added and shown as one fee.")
     Col("Auto-invite", SVC_COL_INVITE + 22, "People asking for this are invited right away. Off: only listed, you click Invite.")
     Col("I travel", SVC_COL_TRAVEL + 22, "No wrong city kick for this: you go to them.")
     Col("Words", 3, "The words that match it in chat. Click a row's Words to set your own.")
@@ -1267,11 +1263,9 @@ local function BuildOptionsPage(parent)
         Field(msg, w[2], 230, function() return db.whispers[key] or "" end, function(v) db.whispers[key] = strtrim(v) end)
     end
     Field(msg, "With a fee", 230, function() return db.feeLine end, function(v) db.feeLine = v end,
-        "Used instead of the lines here when what they ask has a fee (Services tab, Mats+Fee column). %s = what they asked, {fee} = the fee, {name} = their name.")
+        "Used instead of the lines here when what they ask has a fee (Services tab, Fee column). A BoP mats price is added to the fee. %s = what they asked, {fee} = the fee, {name} = their name.")
     Field(msg, "With BoP mats", 230, function() return db.bopLine end, function(v) db.bopLine = v end,
         "Used when what they ask has a BoP mats price and no fee. %s = what they asked, {bop} = the mats price, {name} = their name.")
-    Field(msg, "BoP mats + fee", 230, function() return db.bothLine end, function(v) db.bothLine = v end,
-        "Used when it has both. %s = what they asked, {bop} = the mats price, {fee} = your fee, {total} = the two added up.")
     Field(msg, "Default", 230, function() return db.whisper end, function(v) db.whisper = v end,
         "Used for your own services, and for any service above left empty.")
 

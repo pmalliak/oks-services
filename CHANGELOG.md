@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.16
+
+- Services tab: two price buttons per recipe, each in its own column: "BoP mats" and "Fee".
+- When both are set they are added and said as one fee: 10g BoP mats + 5g fee reads "15g fee". BoP mats alone still reads "10g for the BoP mats + optional tip."
+
 ## 0.8.15
 
 - Link: the recipe is said once. The clickable link now stands where the name was: "[Enchant 2H Weapon - Spellblasting]: your mats + 10g fee" instead of the link followed by the name again.

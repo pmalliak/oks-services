@@ -135,7 +135,9 @@ end
 
 -- "Greater Agility +7": the number for plain stat enchants, when the game gives it.
 local function Fee(e)
-    return ns.FeeOf and ns.FeeText(ns.FeeOf(e.id))
+    -- A BoP mats price is added to the fee and said as one fee.
+    local fee = ns.FeeOf and ns.FeeOf(e.id)
+    return fee and ns.FeeText(fee + (ns.BopOf(e.id) or 0))
 end
 
 local function Cost(e)
@@ -301,7 +303,7 @@ function Menu.Handle(text, sender, guid)
     local fee = Fee(e)
     if text:find("{fee}", 1, true) then
         text = text:gsub("{fee}", fee or "no")
-        if ns.BopOf(e.id) then text = text .. " Price: " .. Cost(e) .. "." end
+        if not fee and Cost(e) then text = text .. " Price: " .. Cost(e) .. "." end
     elseif Cost(e) then
         text = text .. " Price: " .. Cost(e) .. "."
     end
