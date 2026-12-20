@@ -43,7 +43,6 @@ local DEFAULTS = {
     prices = {},             -- [recipe id] = your fee in gold for that recipe
     bop = {},                -- [recipe id] = gold you ask for your own BoP mats in that recipe
     bopLine = "%s: {bop} for the BoP mats + optional tip.",       -- BoP mats price, no fee
-    bothLine = "%s: {bop} BoP mats + {fee} fee = {total}.",       -- BoP mats price and a fee
     feeLine = "%s: bring the mats, + {fee} fee.",   -- whisper line when what they ask has a fee
     hideOutside = false,     -- hide the side list and button when not resting (outside cities and inns)
     partyFollow = true,      -- read party/raid chat of listed players in your group as follow-ups
@@ -362,12 +361,11 @@ function ns.BopOf(id)
     if v and v > 0 then return v end
 end
 
--- "10g BoP mats + 5g fee = 15g", "10g BoP mats", "5g fee"; nil when free.
+-- "15g fee" (fee, with any BoP mats price added), "10g BoP mats"; nil when free.
 function ns.CostText(fee, bop)
-    local f, b = ns.FeeText(fee), ns.FeeText(bop)
-    if f and b then return ("%s BoP mats + %s fee = %s"):format(b, f, ns.FeeText(fee + bop)) end
+    if fee and fee > 0 then return ns.FeeText(fee + (bop or 0)) .. " fee" end
+    local b = ns.FeeText(bop)
     if b then return b .. " BoP mats" end
-    if f then return f .. " fee" end
 end
 
 function ns.FeeText(gold)
