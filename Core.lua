@@ -41,6 +41,9 @@ local DEFAULTS = {
     sources = { SAY = true, YELL = true, WHISPER = true, GUILD = true, PARTY = true, RAID = false, EMOTE = false },
     channels = {},           -- [channel base name] = true/false
     prices = {},             -- [recipe id] = your fee in gold for that recipe
+    bop = {},                -- [recipe id] = gold you ask for your own BoP mats in that recipe
+    bopLine = "%s: {bop} for the BoP mats + optional tip.",       -- BoP mats price, no fee
+    bothLine = "%s: {bop} BoP mats + {fee} fee = {total}.",       -- BoP mats price and a fee
     feeLine = "%s: bring the mats, + {fee} fee.",   -- whisper line when what they ask has a fee
     hideOutside = false,     -- hide the side list and button when not resting (outside cities and inns)
     partyFollow = true,      -- read party/raid chat of listed players in your group as follow-ups
@@ -352,6 +355,21 @@ function ns.FeeOf(id)
     if v and v > 0 then return v end
 end
 
+-- What you ask for your own BoP mats in a recipe (right-click the Fee button).
+function ns.BopOf(id)
+    local db = ns.DB()
+    local v = db and db.bop and tonumber(db.bop[id])
+    if v and v > 0 then return v end
+end
+
+-- "10g BoP mats + 5g fee = 15g", "10g BoP mats", "5g fee"; nil when free.
+function ns.CostText(fee, bop)
+    local f, b = ns.FeeText(fee), ns.FeeText(bop)
+    if f and b then return ("%s BoP mats + %s fee = %s"):format(b, f, ns.FeeText(fee + bop)) end
+    if b then return b .. " BoP mats" end
+    if f then return f .. " fee" end
+end
+
 function ns.FeeText(gold)
     if not gold or gold <= 0 then return nil end
     local g = math.floor(gold)
@@ -361,19 +379,28 @@ function ns.FeeText(gold)
     return sv .. "s"
 end
 
--- The fee for everything a request matched, summed; nil when nothing has one.
-function ns.ReqFee(req)
-    local total = 0
+-- Fee and BoP mats price for everything a request matched, each summed.
+function ns.ReqParts(req)
+    local fee, bop = 0, 0
     for _, f in ipairs(req.found or {}) do
         local id = f.spell or (type(f.id) == "string" and tonumber(f.id:match("^recipe:(%d+)$")))
-        local fee = id and ns.FeeOf(id)
-        -- Custom services (librams...) keep their fee on the entry itself.
+        local a, b = id and ns.FeeOf(id), id and ns.BopOf(id)
+        -- Custom services (librams...) keep their prices on the entry itself.
         local ci = type(f.id) == "string" and tonumber(f.id:match("^custom:(%d+)$"))
         local cs = ci and ns.DB().custom[ci]
-        if cs and tonumber(cs.price) and tonumber(cs.price) > 0 then fee = tonumber(cs.price) end
-        if fee then total = total + fee end
+        if cs then
+            if tonumber(cs.price) and tonumber(cs.price) > 0 then a = tonumber(cs.price) end
+            if tonumber(cs.bop) and tonumber(cs.bop) > 0 then b = tonumber(cs.bop) end
+        end
+        fee, bop = fee + (a or 0), bop + (b or 0)
     end
-    if total > 0 then return total end
+    return fee, bop
+end
+
+-- Everything they pay for a request (fee + BoP mats); nil when nothing has a price.
+function ns.ReqFee(req)
+    local fee, bop = ns.ReqParts(req)
+    if fee + bop > 0 then return fee + bop end
 end
 
 -- Head and leg enchants from librams (not a profession): added as custom
