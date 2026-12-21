@@ -254,12 +254,23 @@ function M.Read(text)
     if not AnySlot() and next(items) then
         local info = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
         for id in pairs(items) do
-            local ok, _, _, _, loc = pcall(info or error, id)
+            local ok, _, _, _, loc, _, class = pcall(info or error, id)
             local slot = ok and EQUIP_SLOT[loc or ""]
             if slot then set[slot] = true
             -- Gear in a slot no enchant of yours can go on (idol, libram, totem,
             -- trinket, wand...): still a slot, so not a plain "LF enchanter".
-            elseif ok and type(loc) == "string" and loc:find("^INVTYPE_") and not NOT_GEAR[loc] then set.OTHERSLOT = true end
+            -- Told by its equip slot, or by being a weapon or armor item at all.
+            elseif ok and ((type(loc) == "string" and loc:find("^INVTYPE_") and not NOT_GEAR[loc])
+                or class == 2 or class == 4) then set.OTHERSLOT = true end
+        end
+    end
+    -- The same by name, whatever the game says about the item: "[Idol of
+    -- Swiftness]", "[Libram of Hope]", "[Totem of ...]" are relics.
+    if not AnySlot() then
+        for name in plain:gmatch("%[(.-)%]") do
+            local n = name:lower()
+            if n:find("^idol of ") or n:find("^libram of ") or n:find("^totem of ") or n:find("^sigil of ")
+                or n:find(" idol$") or n:find(" totem$") then set.OTHERSLOT = true end
         end
     end
     -- "4 stat enchant": all stats is only ever a chest enchant, so it names the chest.

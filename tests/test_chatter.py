@@ -101,4 +101,11 @@ for t, want in [("Anyone with 165 mining? I need some steel smelt.", False), ("L
                 ("LF mining on gloves", True), ("WTB mining enchant", True), ("lf enchanter gloves advanced mining", True)]:
     got = L.eval('skill')(t); flag = "ok " if got == want else "BAD"; bad += got != want
     print(flag, "skill", repr(t), "->", got)
+# A linked relic is not a plain "LF enchanter", even with no item info from the game.
+L.execute('svc4 = { enchAny = true, recipes = {}, custom = {} }; function gen(t) return #ns.Match.Find(ns.Match.Read(t), svc4) > 0 end')
+for t, want in [("LF ENCHANTER FOR |cffa335ee|Hitem:22398::::::::60:::::|h[Idol of Swiftness]|h|r", False),
+                ("LF Enchanter |cffa335ee|Hitem:23201::::::::60:::::|h[Libram of Divinity]|h|r", False),
+                ("LF Enchanter", True), ("LF enchanter |cff0070dd|Hitem:14344::::::::60:::::|h[Large Brilliant Shard]|h|r have mats", True)]:
+    got = L.eval('gen')(t); flag = "ok " if got == want else "BAD"; bad += got != want
+    print(flag, "relic", repr(t), "->", got)
 sys.exit(1 if bad else 0)
