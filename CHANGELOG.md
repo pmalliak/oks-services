@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.22
+
+- "can u do 7 ag boots and 5 ag cloak?" was not caught: "ag" now reads as agility.
+- Several enchants with numbers in one line: each number goes with the slot next to it, so "7 ag boots and 5 ag cloak" picks the +7 boots and the +5 cloak enchant only.
+
 ## 0.8.21
 
 - "LF ENCHANTER FOR [Idol of Swiftness]" was still listed as a general enchanter request. A linked idol, libram, totem or sigil is now told by its name too, and any linked weapon or armor item with no enchant slot counts the same way.
