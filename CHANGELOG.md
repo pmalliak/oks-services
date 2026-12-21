@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.21
+
+- "LF ENCHANTER FOR [Idol of Swiftness]" was still listed as a general enchanter request. A linked idol, libram, totem or sigil is now told by its name too, and any linked weapon or armor item with no enchant slot counts the same way.
+
 ## 0.8.20
 
 - Link adds your own line when the player is in your group but in another town: "I can teleport to where you are." Change or clear it in Options, Messages, "Not in my town" ({town} = where they are). Said once per request.
