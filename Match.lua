@@ -39,7 +39,7 @@ Canon("BELT", "belt", "waist", "girdle")
 Canon("OFFHAND", "offhand", "oh")
 
 -- Stats and other effects.
-Canon("AGI", "agi", "agil", "agility", "agy", "agili")
+Canon("AGI", "agi", "agil", "agility", "agy", "agili", "ag")
 Canon("STR", "str", "stre", "stren", "strength", "strenght", "strengh")
 Canon("STAM", "sta", "stam", "stamina")
 Canon("INT", "int", "intel", "intellect", "inte", "intelect")
@@ -769,13 +769,31 @@ local function TooStrong(line, r)
     if r.amount and r.effect then
         local canon, words = line.canon, line.words
         local other = false
+        -- Several enchants in one line ("7 ag boots and 5 ag cloak"): the number
+        -- that counts is the one at the effect word nearest to this recipe's slot.
+        local allowed
+        local slot = r.rules and r.rules[1] and r.rules[1].slot
+        if slot then
+            local best
+            for i = 1, #canon do
+                if r.effect[canon[i]] and NEEDS_SLOT[canon[i]] then
+                    for k = 1, #canon do
+                        if canon[k] == slot or (slot == "WEAPON" and canon[k] == "2H") or (slot == "2H" and canon[k] == "WEAPON") then
+                            local dist = math.abs(i - k)
+                            if not best or dist < best then best, allowed = dist, { [i] = true }
+                            elseif dist == best then allowed[i] = true end
+                        end
+                    end
+                end
+            end
+        end
         for i, w in ipairs(words) do
             local n = tonumber(w)
             local nxt = words[i + 1]
             if n and n > 0 and n < 1000 and not (nxt == "g" or nxt == "gold" or nxt == "s" or nxt == "silver") then
                 for d = -2, 2 do
                     -- Only plain stats carry a number ("+7 agility"); Crusader does not.
-                    if d ~= 0 and r.effect[canon[i + d] or ""] and NEEDS_SLOT[canon[i + d]] then
+                    if d ~= 0 and r.effect[canon[i + d] or ""] and NEEDS_SLOT[canon[i + d]] and (not allowed or allowed[i + d]) then
                         if n == r.amount then return false end
                         other = true
                     end
