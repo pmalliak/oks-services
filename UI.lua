@@ -387,13 +387,28 @@ local function LinkWithLine(req, cands)
     local chan = Channel(req, true)
     -- The link stands where the name would be, so the recipe is said once:
     -- "[Enchant Boots - Agility]: your mats + 10g fee".
+    -- In your group but in another town (known only once they joined): your
+    -- extra line goes with it, once per request.
+    local extra
+    local db = ns.DB()
+    if req.townSame == false and not req.elsewhereSaid and ns.InGroup(req.name)
+        and db.elsewhereLine and strtrim(db.elsewhereLine) ~= "" then
+        local town = (req.town and req.town ~= "elsewhere" and req.town ~= "near you") and req.town or "your town"
+        extra = strtrim(db.elsewhereLine):gsub("{town}", town):gsub("{name}", req.name)
+        req.elsewhereSaid = true
+    end
+    local function Out(text)
+        if extra and #text + 1 + #extra <= 255 then return Send(req, text .. " " .. extra, chan) end
+        Send(req, text, chan)
+        if extra then Send(req, extra, chan) end
+    end
     local one = ServiceLine(req, links)
-    if one and #one <= 255 then return Send(req, one, chan) end
+    if one and #one <= 255 then return Out(one) end
     local line = ServiceLine(req) or ""
-    if line == "" then return Send(req, links, chan) end
-    if #links + 1 + #line <= 255 then return Send(req, links .. " " .. line, chan) end
+    if line == "" then return Out(links) end
+    if #links + 1 + #line <= 255 then return Out(links .. " " .. line) end
     Send(req, links, chan)
-    Send(req, line, chan)
+    Out(line)
 end
 
 -- Click: the matched link with your line. Shift-click: just the link.
@@ -1264,6 +1279,8 @@ local function BuildOptionsPage(parent)
     end
     Field(msg, "With a fee", 230, function() return db.feeLine end, function(v) db.feeLine = v end,
         "Used instead of the lines here when what they ask has a fee (Services tab, Fee column). A BoP mats price is added to the fee. %s = what they asked, {fee} = the fee, {name} = their name.")
+    Field(msg, "Not in my town", 230, function() return db.elsewhereLine end, function(v) db.elsewhereLine = v end,
+        "Added to the Link line when they are in your group but in another town. Said once per request. {town} = where they are, {name} = their name. Empty: nothing is added. The addon only knows where they are after they joined.")
     Field(msg, "With BoP mats", 230, function() return db.bopLine end, function(v) db.bopLine = v end,
         "Used when what they ask has a BoP mats price and no fee. %s = what they asked, {bop} = the mats price, {name} = their name.")
     Field(msg, "Default", 230, function() return db.whisper end, function(v) db.whisper = v end,

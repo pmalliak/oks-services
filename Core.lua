@@ -41,6 +41,7 @@ local DEFAULTS = {
     sources = { SAY = true, YELL = true, WHISPER = true, GUILD = true, PARTY = true, RAID = false, EMOTE = false },
     channels = {},           -- [channel base name] = true/false
     prices = {},             -- [recipe id] = your fee in gold for that recipe
+    elsewhereLine = "I can teleport to where you are.",   -- added to the Link line when they are in another town
     bop = {},                -- [recipe id] = gold you ask for your own BoP mats in that recipe
     bopLine = "%s: {bop} for the BoP mats + optional tip.",       -- BoP mats price, no fee
     feeLine = "%s: bring the mats, + {fee} fee.",   -- whisper line when what they ask has a fee
