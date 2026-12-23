@@ -756,10 +756,17 @@ local function TooStrong(line, r)
     -- Healing Power (higher or lower). No rank word = any of yours.
     if r.rank then
         local named, same = false, false
-        for _, w in ipairs(line.words) do
+        for i, w in ipairs(line.words) do
             if RANK[w] and w ~= "mighty" then
-                named = true
-                if RANK[w] == r.rank then same = true end
+                -- "Boots - Speed, Chest - Major Intellect": a rank word right
+                -- before another enchant's effect says nothing about this one.
+                local nxt = line.canon[i + 1]
+                local others = nxt and nxt:match("^%u[%u%d]*$") and not M.IsSlot(nxt)
+                    and r.effect and not r.effect[nxt]
+                if not others then
+                    named = true
+                    if RANK[w] == r.rank then same = true end
+                end
             end
         end
         if named and not same then return true end

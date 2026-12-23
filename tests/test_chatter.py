@@ -49,6 +49,12 @@ for t, rank, want in [("WTB Leser agility for two hand", 3, True), ("WTB lesser 
                       ("need agility on 2h lesson", 3, False)]:
     got = too(t, rank); flag = "ok " if got == want else "BAD"; bad += got != want
     print(flag, "too strong", repr(t), rank, "->", got)
+# A rank word right before another enchant's effect does not count for this recipe.
+too2 = L.eval('function(t, rank, eff) return ns.Match.TooStrong(ns.Match.Read(t), { group = "enchanting", rank = rank, effect = { [eff] = true } }) end')
+for t, rank, effn, want in [("LF Enchanter: Boots - Speed (+8% MS), Chest - Major Intellect (+10 Int), Bracer - Greater Spellpower (+16 SP)", 3, "SPEED", False),
+                            ("LF chest major intellect", 3, "INT", True), ("LF greater boots agility", 3, "AGI", True)]:
+    got = too2(t, rank, effn); flag = "ok " if got == want else "BAD"; bad += got != want
+    print(flag, "rank binding", repr(t), "->", got)
 # A number next to the effect must be the recipe's own amount.
 amt = L.eval('function(t, a) return ns.Match.TooStrong(ns.Match.Read(t), { group = "enchanting", amount = a, effect = { AGI = true } }) end')
 eff = L.eval('function(t) local l = ns.Match.Read(t); local o = {}; for i, c in ipairs(l.canon) do o[#o+1] = c end; return table.concat(o, " ") end')
