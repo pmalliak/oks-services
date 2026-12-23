@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.24
+
+- Options, Ignored players: its own section. A box to add a name, then the list in alphabetical order with an x next to each name to stop ignoring them. No more comma separated text. With many names the list has pages.
+
 ## 0.8.23
 
 - Options, Messages: one box instead of a long column of them. A dropdown picks which message you edit (Hi, Thanks, the line per service, the price lines, Not in my town), and the hint for it shows under the box.
