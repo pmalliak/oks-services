@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.23
+
+- Options, Messages: one box instead of a long column of them. A dropdown picks which message you edit (Hi, Thanks, the line per service, the price lines, Not in my town), and the hint for it shows under the box.
+- Options, Quick replies: its own section, one box per reply with an x to remove it and "+ Add a reply". No more ";" between them, so a reply can now contain a ";". Your current replies are carried over.
+- Options, Adverts: the advert texts and the reminder moved to their own section.
+
 ## 0.8.22
 
 - "can u do 7 ag boots and 5 ag cloak?" was not caught: "ag" now reads as agility.
