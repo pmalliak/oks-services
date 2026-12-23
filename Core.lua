@@ -178,6 +178,7 @@ function ns.OnChange(fn) listeners[#listeners + 1] = fn end
 local changeQueued = false
 function ns.Changed()
     ns.servicesCache = nil
+    ns.servicesAllCache = nil
     if changeQueued then return end
     changeQueued = true
     C_Timer.After(0, function()
@@ -273,8 +274,11 @@ function ns.RecipeCategory(group, r)
     return "Other"
 end
 
-function ns.Services()
-    if ns.servicesCache then return ns.servicesCache end
+-- all = true: every recipe you know, also the ones switched off (by hand or
+-- by a preset). Used for people already in your group.
+function ns.Services(all)
+    if all and ns.servicesAllCache then return ns.servicesAllCache end
+    if not all and ns.servicesCache then return ns.servicesCache end
     local db, c = ns.DB(), ns.CharDB()
     local s = db.services
     local out = { recipes = {}, custom = {} }
@@ -299,10 +303,10 @@ function ns.Services()
     out.enchAny = s.enchAny.on
     out.tailorAny = s.tailorAny.on
     for _, group in ipairs({ "enchanting", "tailoring" }) do
-        if s[group].on then
+        if s[group].on or all then
             for _, id in ipairs(ns.VisibleRecipes(group, true)) do
                 local r = c.recipes[group][id]
-                if ns.RecipeOn(group, id, r.name) then
+                if all or ns.RecipeOn(group, id, r.name) then
                     local entry = { id = id, group = group, label = RecipeLabel(group, r.name), spell = id, item = r.item }
                     local keys = db.recipeKeys[id]
                     if keys and strtrim(keys) ~= "" then
@@ -335,7 +339,7 @@ function ns.Services()
         end
     end
     ns.Match.SetWords(db.askWords, db.ignoreWords)
-    ns.servicesCache = out
+    if all then ns.servicesAllCache = out else ns.servicesCache = out end
     return out
 end
 
@@ -1201,6 +1205,9 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
             if f.group == "enchAny" or f.group == "enchanting" then context = context .. "enchant " end
             if f.group == "tailorAny" or f.group == "tailoring" then context = context .. "tailor " end
         end
+        -- They are already in your group: any recipe you know counts, also the
+        -- ones switched off on the Services tab or by the preset in use.
+        if grouped then services = ns.Services(true) end
         local more = ns.Match.Find(ns.Match.Read(context .. text), services)
         if grouped then
             -- Group chatter ("ty", "omw") changes nothing: only a named recipe or city counts.
