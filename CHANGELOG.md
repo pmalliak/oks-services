@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.25
+
+- A request naming several enchants lost the ones without a rank word: in "Boots - Speed, Chest - Major Intellect, Bracer - Greater Spellpower" the words Major and Greater made Boots - Speed look like the wrong rank. A rank word now only counts for the enchant it stands in front of.
+
 ## 0.8.24
 
 - Options, Ignored players: its own section. A box to add a name, then the list in alphabetical order with an x next to each name to stop ignoring them. No more comma separated text. With many names the list has pages.
