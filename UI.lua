@@ -144,9 +144,24 @@ local function ServiceLine(req, what)
     return Fill(line, req, what or table.concat(labels, ", ")), table.concat(labels, ", ")
 end
 
+-- Quick replies are a list (db.quickList), one entry per reply. Up to 0.8.22
+-- they were one text split with ";": that text is read once to fill the list.
+function ns.QuickList()
+    local db = ns.DB()
+    if type(db.quickList) ~= "table" then
+        local list = {}
+        for line in (db.quickReplies or ""):gmatch("[^;\n]+") do
+            line = strtrim(line)
+            if line ~= "" then list[#list + 1] = line end
+        end
+        db.quickList = list
+    end
+    return db.quickList
+end
+
 function ns.QuickReplies()
     local out = {}
-    for line in (ns.DB().quickReplies or ""):gmatch("[^;\n]+") do
+    for _, line in ipairs(ns.QuickList()) do
         line = strtrim(line)
         if line ~= "" then out[#out + 1] = line end
     end
@@ -1097,6 +1112,7 @@ local function RenderOptions()
     for i = #keys + 1, #page.chanInv do page.chanInv[i]:Hide() end
     page.chanNote:SetPoint("TOPLEFT", page.chanSec, "TOPLEFT", page.chanX + 2, -28 - #keys * 22)
     for _, c in ipairs(page.opts) do c:SetChecked(c.get() and true or false) end
+    if page.RenderQuick then page.RenderQuick() end
     for _, eb in ipairs(ui.edits or {}) do
         if not eb:HasFocus() then
             eb:SetText(tostring(eb.get() or ""))
@@ -1246,45 +1262,149 @@ local function BuildOptionsPage(parent)
     end, "Players whose chat lines are never listed (other enchanters, mages). Their whispers to you still count. Add one with a right-click on a card's x, or type names here, split with commas.")
     Note(inv, "Per service: Services tab, Auto-invite switch on each row.")
 
-    -- 4. Messages -------------------------------------------------------------
+    -- 4. Messages: one box, a dropdown picks which message it edits ----------
     local msg = Section("Messages")
-    Note(msg, "Whisper opens a menu: the line for their service, then your quick replies, sent with one click. %s = what they asked for, {name} = their name.")
-    Field(msg, "Quick replies", 300, function() return db.quickReplies end, function(v) db.quickReplies = v end, "Lines in the Whisper menu, split with ; (semicolon).")
-    Field(msg, "Greet", 230, function() return db.greet end, function(v) db.greet = v end, "Sent by the Hi button.")
+    db.whispers = db.whispers or {}
+    local function Key(k) return function() return db[k] end, function(v) db[k] = v end end
+    local function Whisper(k) return function() return db.whispers[k] or "" end, function(v) db.whispers[k] = strtrim(v or "") end end
+    local EMPTY = "Leave it empty to use the Default line. %s = what they asked for, {name} = their name."
+    local MSGS = {
+        { title = "Buttons" },
+        { "Hi button (greeting)", "Sent by the Hi button, or on its own when they join (switch below).", Key("greet") },
+        { "Thanks button", "Sent by the Thanks button. Shift-click Thanks to also remove them from the group.", Key("thanks") },
+        { title = "Whisper and Link line" },
+        { "Default", "Used for your own services, and for any service whose line is empty. %s = what they asked for, {name} = their name.", Key("whisper") },
+        { "Portal to a city", EMPTY, Whisper("portal") },
+        { "Portal, no city named", EMPTY, Whisper("portalAny") },
+        { "Water", EMPTY, Whisper("water") },
+        { "Food", EMPTY, Whisper("food") },
+        { "Enchant (named)", EMPTY, Whisper("enchanting") },
+        { "Enchanter (general)", EMPTY, Whisper("enchAny") },
+        { "Tailoring (named)", EMPTY, Whisper("tailoring") },
+        { "Tailor (general)", EMPTY, Whisper("tailorAny") },
+        { title = "Prices" },
+        { "With a fee", "Used instead of the service line when what they ask has a fee (Services tab, Fee column). A BoP mats price is added to the fee. %s = what they asked, {fee} = the fee, {name} = their name.", Key("feeLine") },
+        { "With BoP mats", "Used when what they ask has a BoP mats price and no fee. %s = what they asked, {bop} = the mats price, {name} = their name.", Key("bopLine") },
+        { title = "Other" },
+        { "Not in my town", "Added to the Link line when they are in your group but in another town. Said once per request. {town} = where they are, {name} = their name. Empty: nothing is added.", Key("elsewhereLine") },
+    }
+    local cur = MSGS[2]
+    local pickLabel = Text(msg, "GameFontHighlightSmall")
+    pickLabel:SetPoint("TOPLEFT", 4, msg.y - 6)
+    pickLabel:SetText("Message")
+    local pick, box, hint
+    local function Pick(m)
+        if box:HasFocus() then box:ClearFocus() end   -- saves the text into the old message first
+        cur = m
+        pick:SetText(m[1] .. "  |cff9a9a9av|r")
+        hint:SetText(m[2])
+        box:SetText(tostring(m[3]() or ""))
+        box:SetCursorPosition(0)
+    end
+    pick = Button(msg, "", 230, function(self)
+        if MenuUtil and MenuUtil.CreateContextMenu then
+            MenuUtil.CreateContextMenu(self, function(_, root)
+                for _, m in ipairs(MSGS) do
+                    if m.title then
+                        root:CreateTitle(m.title)
+                    elseif root.CreateRadio then
+                        root:CreateRadio(m[1], function() return cur == m end, function() Pick(m) end)
+                    else
+                        root:CreateButton(m[1], function() Pick(m) end)
+                    end
+                end
+            end)
+        else
+            -- No menu on this client: each click steps to the next message.
+            local at = 1
+            for i, m in ipairs(MSGS) do if m == cur then at = i end end
+            repeat at = at % #MSGS + 1 until not MSGS[at].title
+            Pick(MSGS[at])
+        end
+    end)
+    pick:SetPoint("TOPLEFT", 80, msg.y - 2)
+    msg.y = msg.y - 28
+    box = Edit(msg, 430, function() return cur[3]() end, function(v) cur[3](v) end)
+    box:SetPoint("TOPLEFT", 8, msg.y - 2)
+    msg.y = msg.y - 26
+    hint = Text(msg, "GameFontDisableSmall")
+    hint:SetPoint("TOPLEFT", 4, msg.y - 2)
+    hint:SetWidth(430)
+    hint:SetWordWrap(true)
+    hint:SetJustifyV("TOP")
+    hint:SetHeight(48)
+    msg.y = msg.y - 54
+    pick:SetText(cur[1] .. "  |cff9a9a9av|r")
+    hint:SetText(cur[2])
+    Sub(msg, "Hi")
     Toggle(msg, "Greet automatically when they join (hides the Hi button)", function() return db.greetOnJoin end, function(v) db.greetOnJoin = v; ns.Changed() end)
-    Toggle(msg, "/svc ad posts your advert in Trade (off: as a yell)", function() return db.advertTrade end, function(v) db.advertTrade = v end)
     Toggle(msg, "Greet in party chat (once they joined)", function() return db.greetParty end, function(v) db.greetParty = v end)
+    Sub(msg, "Thanks")
+    Toggle(msg, "Thanks also clears the request", function() return db.thankRemove end, function(v) db.thankRemove = v end)
+    Toggle(msg, "Thanks on a portal request also removes them from the group (no shift needed)", function() return db.thankKickPortal ~= false end, function(v) db.thankKickPortal = v end)
+    Sub(msg, "Party chat")
     Toggle(msg, "Link, Whisper and Thanks in party chat when they are the only one in my party", function() return db.linkParty ~= false end, function(v) db.linkParty = v end)
-    Note(msg, "Adverts: write {ench} or {tailor} for your clickable [Enchanting] or [Tailoring] link (open that profession window once so it is saved). You can also shift-click any link into the box while you type in it.")
-    local adE = Field(msg, "Advert: enchanting", 300, function() return db.yellEnch end, function(v) db.yellEnch = v end, "Advert button, Enchanting. {ench} = your [Enchanting] link. Macros: /svc trade ench, /svc yell ench")
-    local adP = Field(msg, "Advert: portals & water", 300, function() return db.yellPort end, function(v) db.yellPort = v end, "Advert button, Portals and water. Macros: /svc trade port, /svc yell port")
+
+    -- 5. Quick replies: one box per reply ---------------------------------------
+    local quick = Section("Quick replies")
+    Note(quick, "The Whisper button opens a menu with these lines; one click sends one. {name} = their name.")
+    local QUICK_MAX = 12
+    local qrows, qy = {}, quick.y
+    local add
+    local function RenderQuick()
+        local list = ns.QuickList()
+        for i = 1, math.max(#list, #qrows) do
+            local row = qrows[i]
+            if not row and list[i] then
+                row = { n = Text(quick, "GameFontDisableSmall", "RIGHT") }
+                row.n:SetPoint("TOPLEFT", 0, qy - 6 - (i - 1) * 26)
+                row.n:SetWidth(16)
+                row.n:SetText(i)
+                row.eb = Edit(quick, 390, function() return ns.QuickList()[i] or "" end, function(v)
+                    local l = ns.QuickList()
+                    if l[i] ~= nil then l[i] = strtrim(v or "") end
+                end)
+                row.eb:SetPoint("TOPLEFT", 26, qy - 2 - (i - 1) * 26)
+                row.x = Button(quick, "x", 22, function()
+                    row.eb:ClearFocus()
+                    table.remove(ns.QuickList(), i)
+                    ns.Changed()
+                end)
+                row.x:SetPoint("LEFT", row.eb, "RIGHT", 6, 0)
+                Tooltip(row.x, "Remove this reply")
+                qrows[i] = row
+            end
+            if row then
+                local on = list[i] ~= nil
+                row.n:SetShown(on); row.eb:SetShown(on); row.x:SetShown(on)
+            end
+        end
+        add:ClearAllPoints()
+        add:SetPoint("TOPLEFT", 20, qy - 4 - #list * 26)
+        add:SetShown(#list < QUICK_MAX)
+    end
+    add = Button(quick, "+ Add a reply", 120, function()
+        local list = ns.QuickList()
+        if #list >= QUICK_MAX then return end
+        list[#list + 1] = ""
+        RenderQuick()
+        local row = qrows[#list]
+        if row then row.eb:SetText(""); row.eb:SetFocus() end
+    end)
+    page.RenderQuick = RenderQuick
+
+    -- 6. Adverts --------------------------------------------------------------
+    local ads = Section("Adverts")
+    Note(ads, "Posted by the Yell button. Write {ench} or {tailor} for your clickable [Enchanting] or [Tailoring] link (open that profession window once so it is saved). You can also shift-click any link into a box while you type in it.")
+    local adE = Field(ads, "Enchanting", 300, function() return db.yellEnch end, function(v) db.yellEnch = v end, "Advert button, Enchanting. {ench} = your [Enchanting] link. Macros: /svc trade ench, /svc yell ench")
+    local adP = Field(ads, "Portals & water", 300, function() return db.yellPort end, function(v) db.yellPort = v end, "Advert button, Portals and water. Macros: /svc trade port, /svc yell port")
     adE.oksLinks, adP.oksLinks = true, true
-    local every = Field(msg, "Advert reminder (minutes)", 40, function() return db.advertEvery or 2 end, function(v)
+    Sub(ads, "Reminder")
+    local every = Field(ads, "Remind me every (minutes)", 40, function() return db.advertEvery or 2 end, function(v)
         db.advertEvery = math.max(1, math.floor(tonumber(v) or db.advertEvery or 2))
     end, "Turn the reminder on in the Yell button's menu. Every this many minutes the Yell button glows and your alert sound plays; one click on it (or your key in Key Bindings, AddOns, or /svc ad) posts the advert. Off again at each login.")
     every:SetNumeric(true)
-    Field(msg, "Thanks", 230, function() return db.thanks end, function(v) db.thanks = v end, "Sent by the Thanks button. Shift-click Thanks to also remove them from the group.")
-    Toggle(msg, "Thanks also clears the request", function() return db.thankRemove end, function(v) db.thankRemove = v end)
-    Toggle(msg, "Thanks on a portal request also removes them from the group (no shift needed)", function() return db.thankKickPortal ~= false end, function(v) db.thankKickPortal = v end)
-    Sub(msg, "Whisper, per service (empty: the default)")
-    db.whispers = db.whispers or {}
-    for _, w in ipairs({
-        { "portal", "Portal to a city" }, { "portalAny", "Portal, no city named" },
-        { "water", "Water" }, { "food", "Food" },
-        { "enchanting", "Enchant (named)" }, { "enchAny", "Enchanter (general)" },
-        { "tailoring", "Tailoring (named)" }, { "tailorAny", "Tailor (general)" },
-    }) do
-        local key = w[1]
-        Field(msg, w[2], 230, function() return db.whispers[key] or "" end, function(v) db.whispers[key] = strtrim(v) end)
-    end
-    Field(msg, "With a fee", 230, function() return db.feeLine end, function(v) db.feeLine = v end,
-        "Used instead of the lines here when what they ask has a fee (Services tab, Fee column). A BoP mats price is added to the fee. %s = what they asked, {fee} = the fee, {name} = their name.")
-    Field(msg, "Not in my town", 230, function() return db.elsewhereLine end, function(v) db.elsewhereLine = v end,
-        "Added to the Link line when they are in your group but in another town. Said once per request. {town} = where they are, {name} = their name. Empty: nothing is added. The addon only knows where they are after they joined.")
-    Field(msg, "With BoP mats", 230, function() return db.bopLine end, function(v) db.bopLine = v end,
-        "Used when what they ask has a BoP mats price and no fee. %s = what they asked, {bop} = the mats price, {name} = their name.")
-    Field(msg, "Default", 230, function() return db.whisper end, function(v) db.whisper = v end,
-        "Used for your own services, and for any service above left empty.")
+    Toggle(ads, "/svc ad posts your advert in Trade (off: as a yell)", function() return db.advertTrade end, function(v) db.advertTrade = v end)
 
     -- 5. Look -----------------------------------------------------------------
     local menu = Section("Whisper menu")
