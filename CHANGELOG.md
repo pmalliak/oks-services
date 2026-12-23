@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.26
+
+- Party chat of someone already in your group now matches every recipe you know, also the ones switched off on the Services tab or by the preset in use. So with a preset like "Expensive" on, "haste on gloves" or a linked recipe in party chat still updates their card and readies the Link button. Public chat keeps following the switches.
+
 ## 0.8.25
 
 - A request naming several enchants lost the ones without a rank word: in "Boots - Speed, Chest - Major Intellect, Bracer - Greater Spellpower" the words Major and Greater made Boots - Speed look like the wrong rank. A rank word now only counts for the enchant it stands in front of.
