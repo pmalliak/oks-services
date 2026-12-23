@@ -751,7 +751,7 @@ end
 -- word ("greater agility" when you know plain Agility) or a different number
 -- next to the effect ("+7 agility" when yours gives 9 or 5).
 local function TooStrong(line, r)
-    if r.group ~= "enchanting" then return false end
+    if r.group ~= "enchanting" or M.loose then return false end
     -- A rank word asks for that rank: "lesser healing power" is not your
     -- Healing Power (higher or lower). No rank word = any of yours.
     if r.rank then

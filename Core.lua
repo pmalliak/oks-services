@@ -637,6 +637,11 @@ local function AutoInvite(req)
         if req.status == "New" then SetStatus(req, "Manual") end
         return
     end
+    -- A whisper naming an enchant you only have in another strength: your call.
+    if req.close then
+        if req.status == "New" then SetStatus(req, "Not exact") end
+        return
+    end
     -- Auto-invite is switched off for the channel they asked in (Options, Channels).
     if req.srcKey and db.noInvite and db.noInvite[req.srcKey] then
         if req.status == "New" then SetStatus(req, "Manual") end
@@ -1260,6 +1265,20 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
             if g == "portal" or g == "water" or g == "food" then table.remove(found, i); hereOnly = true end
         end
     end
+    -- A whisper to you that names an enchant you only have in another strength
+    -- ("+9 stam on shield", yours gives 7): still a card, marked Not exact and
+    -- never invited by itself.
+    if #found == 0 and source == "WHISPER" and not forced then
+        ns.Match.loose = true
+        local ok, near = pcall(ns.Match.Find, line, ns.Services(true))
+        ns.Match.loose = nil
+        if ok and type(near) == "table" then
+            for _, f in ipairs(near) do
+                if f.group == "enchanting" then found[#found + 1] = f end
+            end
+            if #found > 0 then found.close = true end
+        end
+    end
     if #found == 0 then
         if not hereOnly and ns.History then pcall(ns.History.Missed, name, text, line) end
         return
@@ -1292,6 +1311,7 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
     Trim()
     if sure then req.sure = true end
     req.missing = found.missing
+    if isNew then req.close = found.close end
     req.srcKey = (source == "CHANNEL") and channel or source
     if isNew and ns.History then pcall(ns.History.Add, req) end
     AutoInvite(req)
