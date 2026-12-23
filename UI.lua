@@ -1113,6 +1113,7 @@ local function RenderOptions()
     page.chanNote:SetPoint("TOPLEFT", page.chanSec, "TOPLEFT", page.chanX + 2, -28 - #keys * 22)
     for _, c in ipairs(page.opts) do c:SetChecked(c.get() and true or false) end
     if page.RenderQuick then page.RenderQuick() end
+    if page.RenderIgnored then page.RenderIgnored() end
     for _, eb in ipairs(ui.edits or {}) do
         if not eb:HasFocus() then
             eb:SetText(tostring(eb.get() or ""))
@@ -1247,19 +1248,6 @@ local function BuildOptionsPage(parent)
     Opt(inv, "autoJoin", "Ask to join when they are already in a group", "Only when you are not in a group yourself and the invite was automatic. Their leader accepts.")
     Opt(inv, "wrongCityKick", "Kick if they join from another zone", "Only while you are in a city. Checked a moment after they join; if the game cannot tell where they are, they stay.")
     Field(inv, "Wrong city whisper", 230, function() return db.wrongCityMsg end, function(v) db.wrongCityMsg = v end, "Sent when someone is kicked for being elsewhere. Empty = no whisper. {city} = the city you are in, {name} = their name.")
-    Field(inv, "Ignored players", 300, function()
-        local names = {}
-        for _, n in pairs(db.ignored) do names[#names + 1] = n end
-        table.sort(names)
-        return table.concat(names, ", ")
-    end, function(v)
-        local t = {}
-        for n in (v or ""):gmatch("[^,;]+") do
-            n = strtrim(n)
-            if n ~= "" then t[n:lower()] = n end
-        end
-        db.ignored = t
-    end, "Players whose chat lines are never listed (other enchanters, mages). Their whispers to you still count. Add one with a right-click on a card's x, or type names here, split with commas.")
     Note(inv, "Per service: Services tab, Auto-invite switch on each row.")
 
     -- 4. Messages: one box, a dropdown picks which message it edits ----------
@@ -1392,6 +1380,78 @@ local function BuildOptionsPage(parent)
         if row then row.eb:SetText(""); row.eb:SetFocus() end
     end)
     page.RenderQuick = RenderQuick
+
+    -- Ignored players: a list, one name per line -------------------------------
+    local ign = Section("Ignored players")
+    Note(ign, "Chat lines of these players are never listed (other enchanters, mages). Their whispers to you still count. A right-click on a card's x also adds its player.")
+    local IGN_ROWS, IGN_COLS, IGN_COLW = 12, 2, 215
+    local irows, iy, ipage = {}, nil, 1
+    local addBox, pager, prev, nextB, count
+    local RenderIgnored
+    local function AddIgnored()
+        local name = strtrim(addBox:GetText() or "")
+        addBox:SetText("")
+        if name == "" then return end
+        db.ignored[name:lower()] = name
+        ns.Changed()
+    end
+    local l = Text(ign, "GameFontHighlightSmall")
+    l:SetPoint("TOPLEFT", 4, ign.y - 6)
+    l:SetText("Add a player")
+    addBox = CreateFrame("EditBox", nil, ign, "InputBoxTemplate")
+    addBox:SetSize(200, 20)
+    addBox:SetAutoFocus(false)
+    addBox:SetPoint("TOPLEFT", 100, ign.y - 2)
+    addBox:SetScript("OnEnterPressed", AddIgnored)
+    addBox:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
+    local addBtn = Button(ign, "Add", 50, AddIgnored)
+    addBtn:SetPoint("LEFT", addBox, "RIGHT", 6, 0)
+    Tooltip(addBox, "Add a player", "Type the name and press Enter. Upper or lower case does not matter.")
+    ign.y = ign.y - 32
+    count = Text(ign, "GameFontHighlightSmall")
+    count:SetPoint("TOPLEFT", 0, ign.y)
+    ign.y = ign.y - 20
+    iy = ign.y
+    RenderIgnored = function()
+        local names = {}
+        for _, n in pairs(db.ignored) do names[#names + 1] = n end
+        table.sort(names, function(x, y) return x:lower() < y:lower() end)
+        local per = IGN_ROWS * IGN_COLS
+        local pages = math.max(1, math.ceil(#names / per))
+        if ipage > pages then ipage = pages end
+        count:SetText(#names == 0 and "|cff9a9a9aNobody is ignored.|r" or ("|cff9a9a9a%d ignored|r"):format(#names))
+        for i = 1, per do
+            local name = names[(ipage - 1) * per + i]
+            local row = irows[i]
+            if not row and name then
+                local col, line = math.floor((i - 1) / IGN_ROWS), (i - 1) % IGN_ROWS
+                row = { x = Button(ign, "x", 20, nil), t = Text(ign, "GameFontHighlightSmall") }
+                row.x:SetPoint("TOPLEFT", col * IGN_COLW, iy - line * 22)
+                row.x:SetScript("OnClick", function()
+                    if row.name then db.ignored[row.name:lower()] = nil; ns.Changed() end
+                end)
+                Tooltip(row.x, "Stop ignoring this player")
+                row.t:SetPoint("LEFT", row.x, "RIGHT", 6, 0)
+                row.t:SetWidth(IGN_COLW - 34)
+                irows[i] = row
+            end
+            if row then
+                row.name = name
+                row.t:SetText(name or "")
+                row.x:SetShown(name ~= nil); row.t:SetShown(name ~= nil)
+            end
+        end
+        pager:SetText(("Page %d of %d"):format(ipage, pages))
+        pager:SetShown(pages > 1); prev:SetShown(pages > 1); nextB:SetShown(pages > 1)
+    end
+    prev = Button(ign, "<", 24, function() ipage = math.max(1, ipage - 1); RenderIgnored() end)
+    prev:SetPoint("TOPLEFT", 0, iy - IGN_ROWS * 22 - 6)
+    pager = Text(ign, "GameFontHighlightSmall", "CENTER")
+    pager:SetPoint("LEFT", prev, "RIGHT", 6, 0)
+    pager:SetWidth(90)
+    nextB = Button(ign, ">", 24, function() ipage = ipage + 1; RenderIgnored() end)
+    nextB:SetPoint("LEFT", pager, "RIGHT", 6, 0)
+    page.RenderIgnored = RenderIgnored
 
     -- 6. Adverts --------------------------------------------------------------
     local ads = Section("Adverts")
