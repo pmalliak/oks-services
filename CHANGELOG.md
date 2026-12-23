@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.27
+
+- A whisper that names an enchant you only have in another strength or rank ("+9 stam on shield" when yours gives 7) now opens a card with the closest enchants you know, marked "Not exact". It is never invited automatically. Public chat is unchanged: only exact matches are listed there.
+
 ## 0.8.26
 
 - Party chat of someone already in your group now matches every recipe you know, also the ones switched off on the Services tab or by the preset in use. So with a preset like "Expensive" on, "haste on gloves" or a linked recipe in party chat still updates their card and readies the Link button. Public chat keeps following the switches.
