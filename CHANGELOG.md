@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.28
+
+- "LF enchanter [Enchanting: Enchant Cloak - Superior Defense]" was listed as a general Enchanter request although you do not know that enchant. A linked enchant is now read like typed words (slot, effect and rank), and a line that links a recipe you do not have is no longer a general "LF enchanter".
+
 ## 0.8.27
 
 - A whisper that names an enchant you only have in another strength or rank ("+9 stam on shield" when yours gives 7) now opens a card with the closest enchants you know, marked "Not exact". It is never invited automatically. Public chat is unchanged: only exact matches are listed there.

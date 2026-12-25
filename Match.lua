@@ -218,6 +218,9 @@ function M.Read(text)
     -- what they want made, so its words do count.
     local low = plain:gsub("%[(.-)%]", function(name)
         local made = name:match("^Formula:%s*(.+)$") or name:match("^Pattern:%s*(.+)$")
+            -- A linked enchant ("[Enchanting: Enchant Cloak - Superior Defense]")
+            -- names the slot and the effect they want.
+            or name:match("^Enchanting:%s*(Enchant%s.+)$") or name:match("^(Enchant%s.+%s%-%s.+)$")
         return made and (" " .. made .. " ") or " "
     end):lower()
     low = low:gsub("two[%s%-]?hand[a-z]*", "2h"):gsub("2[%s%-]hand[a-z]*", "2h")
@@ -916,7 +919,9 @@ function M.Find(line, services)
     -- enchant"): they want that enchant, and none of yours matched it.
     local namesEffect = false
     for t in pairs(NEEDS_SLOT) do if Has(line, t) then namesEffect = true end end
-    if services.enchAny and Has(line, "ENCH") and not crafted and not namesSlot and not namesEffect and not NamesEnchant(line) then
+    -- A linked recipe that is not one of yours is not a general ask either.
+    local linked = next(line.spells) ~= nil
+    if services.enchAny and Has(line, "ENCH") and not crafted and not namesSlot and not namesEffect and not linked and not NamesEnchant(line) then
         Add("enchAny", "Enchanter", "enchAny")
     end
     if services.tailorAny and Has(line, "TAILOR") and not crafted then Add("tailorAny", "Tailor", "tailorAny") end
