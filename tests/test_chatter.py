@@ -49,6 +49,13 @@ for t, rank, want in [("WTB Leser agility for two hand", 3, True), ("WTB lesser 
                       ("need agility on 2h lesson", 3, False)]:
     got = too(t, rank); flag = "ok " if got == want else "BAD"; bad += got != want
     print(flag, "too strong", repr(t), rank, "->", got)
+# A linked enchant you do not have is not a general "LF enchanter".
+L.execute('svc5 = { enchAny = true, recipes = { { id = 1, group = "enchanting", label = "Cloak - Greater Defense", rank = select(2, ns.Match.Family("enchanting", "Enchant Cloak - Greater Defense")), rules = ns.Match.EnchantRules("Enchant Cloak - Greater Defense") } }, custom = {} }; function lnk(t) local f = ns.Match.Find(ns.Match.Read(t), svc5); return f[1] and f[1].label or "none" end')
+for t, want in [("LF enchanter |cffffd000|Henchant:13746|h[Enchanting: Enchant Cloak - Superior Defense]|h|r", "none"),
+                ("LF enchanter |cffffd000|Henchant:13746|h[Enchanting: Enchant Cloak - Greater Defense]|h|r", "Cloak - Greater Defense"),
+                ("LF enchanter", "Enchanter")]:
+    got = L.eval('lnk')(t); flag = "ok " if got == want else "BAD"; bad += got != want
+    print(flag, "linked", repr(t), "->", got)
 # A rank word right before another enchant's effect does not count for this recipe.
 too2 = L.eval('function(t, rank, eff) return ns.Match.TooStrong(ns.Match.Read(t), { group = "enchanting", rank = rank, effect = { [eff] = true } }) end')
 for t, rank, effn, want in [("LF Enchanter: Boots - Speed (+8% MS), Chest - Major Intellect (+10 Int), Bracer - Greater Spellpower (+16 SP)", 3, "SPEED", False),
