@@ -579,6 +579,21 @@ local function OfferAd(line)
         if w[i] == "if" and (w[i + 1] == "you" or w[i + 1] == "u" or w[i + 1] == "anyone" or w[i + 1] == "any1"
             or w[i + 1] == "anybody" or w[i + 1] == "some1" or w[i + 1] == "someone") and WANT[w[i + 2] or ""]
             and not (MATS_WORD[w[i + 3] or ""] or MATS_WORD[w[i + 4] or ""]) then return true end
+        -- "will provide enchanting", "offering ports", "enchants in return": their
+        -- own service, offered. Not "can anyone provide an enchant".
+        if w[i] == "provide" or w[i] == "provides" or w[i] == "providing" or w[i] == "offer" or w[i] == "offers" or w[i] == "offering" then
+            local asked = false
+            for k = math.max(1, i - 3), i - 1 do
+                if w[k] == "anyone" or w[k] == "any1" or w[k] == "anybody" or w[k] == "someone" or w[k] == "some1"
+                    or w[k] == "you" or w[k] == "u" or w[k] == "who" then asked = true end
+            end
+            if not asked then
+                for k = i + 1, math.min(#w, i + 3) do
+                    if SERVICE_TOKEN[c[k]] then return true end
+                end
+            end
+        end
+        if SERVICE_TOKEN[c[i]] and w[i + 1] == "in" and (w[i + 2] == "return" or w[i + 2] == "exchange") then return true end
         -- "lvling enchanting", "leveling my tailoring": a crafter looking for customers
         if LEVELING[w[i]] and (SERVICE_TOKEN[c[i + 1] or ""] or SERVICE_TOKEN[c[i + 2] or ""]) then return true end
         -- "get this enchant on you!", "get these enchants": an offer. Not "can i get this enchant".

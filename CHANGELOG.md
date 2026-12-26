@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.30
+
+- Offers are no longer listed as requests: "will provide Enchanting", "offering enchants", "enchants in return / in exchange". "Can anyone provide an enchant?" still counts as a request.
+
 ## 0.8.29
 
 - The automatic greeting on join is skipped when you already wrote to that player in the last 5 minutes: a whisper (typed or from a button), an earlier greeting, or your own party chat while they were in your group. The minutes are in Options, Messages ("Skip Hi if I wrote them"); 0 greets always. The Hi button always sends.
