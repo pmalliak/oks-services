@@ -257,6 +257,7 @@ local function Greet(req, auto)
         Send(req, text)
     end
     req.greeted = true
+    if ns.Talked then ns.Talked(req.name) end
     if req.status == "New" then req.status = "Greeted"; ns.Changed() end
 end
 
@@ -1327,6 +1328,10 @@ local function BuildOptionsPage(parent)
     Sub(msg, "Hi")
     Toggle(msg, "Greet automatically when they join (hides the Hi button)", function() return db.greetOnJoin end, function(v) db.greetOnJoin = v; ns.Changed() end)
     Toggle(msg, "Greet in party chat (once they joined)", function() return db.greetParty end, function(v) db.greetParty = v end)
+    local skip = Field(msg, "Skip Hi if I wrote them (min)", 40, function() return db.greetSkipMin or 5 end, function(v)
+        db.greetSkipMin = math.max(0, math.floor(tonumber(v) or db.greetSkipMin or 5))
+    end, "The automatic greeting is skipped when you whispered or greeted that player in the last this many minutes, or wrote in party chat while they were in your group. 0: always greet. The Hi button always sends.")
+    skip:SetNumeric(true)
     Sub(msg, "Thanks")
     Toggle(msg, "Thanks also clears the request", function() return db.thankRemove end, function(v) db.thankRemove = v end)
     Toggle(msg, "Thanks on a portal request also removes them from the group (no shift needed)", function() return db.thankKickPortal ~= false end, function(v) db.thankKickPortal = v end)

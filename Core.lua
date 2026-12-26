@@ -70,6 +70,7 @@ local DEFAULTS = {
     },
     greet = "Hi!",
     greetOnJoin = false,     -- greet by itself when someone you invited joins
+    greetSkipMin = 5,        -- no automatic greeting when you wrote to them in the last N minutes (0: always greet)
     presets = {},            -- { name, data }: named Services setups (Presets.lua); activePreset = name
     ignored = {},            -- [name lowercase] = name: never listed from public chat (other enchanters, mages)
     menuOn = true,           -- answer "!enchants", "!mats", "!enchant" whispers (Menu.lua)
@@ -1063,9 +1064,24 @@ end
 
 -- Greet on join: once the wrong city check is done (so nobody is greeted and
 -- then kicked), say your greeting. Waits up to 10 seconds for the check.
+-- Who you wrote to and when (whispers, greetings, party chat while they are
+-- in your group). This session only.
+ns.talked = {}
+function ns.Talked(name)
+    if type(name) ~= "string" or (issecretvalue and issecretvalue(name)) or name == "" then return end
+    ns.talked[Ambiguate(name, "none"):lower()] = time()
+end
+function ns.TalkedRecently(name)
+    local mins = tonumber(ns.DB().greetSkipMin) or 5
+    local t = ns.talked[(name or ""):lower()]
+    return mins > 0 and t ~= nil and time() - t < mins * 60
+end
+
 function ns.GreetOnJoin(req, tries)
     local db = ns.DB()
     if db.paused or not db.greetOnJoin or req.greeted or not ns.UI then return end
+    -- You already wrote to them a moment ago: no second "hi".
+    if ns.TalkedRecently(req.name) then req.greeted = true return end
     tries = (tries or 0) + 1
     if db.wrongCityKick and not req.cityChecked and tries < 10 then
         return C_Timer.After(1, function() ns.GreetOnJoin(req, tries) end)
@@ -1182,7 +1198,15 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
     if db.skipInstances and IsInInstance() then return end
     local channel = source == "CHANNEL" and ChannelName(channelString, baseName) or nil
     local name = ShortName(sender)
-    if name == UnitName("player") then return end
+    if name == UnitName("player") then
+        -- Your own party or raid line counts as talking to the listed people in your group.
+        if source == "PARTY" or source == "RAID" then
+            for _, r in ipairs(ns.requests) do
+                if ns.InGroup(r.name) then ns.Talked(r.name) end
+            end
+        end
+        return
+    end
     -- "!enchants", "!mats boots 1"...: answered by Menu.lua, never read as a request.
     if source == "WHISPER" and not forced and text:sub(1, 1) == "!" and ns.Menu then
         local ok, handled = pcall(ns.Menu.Handle, text, sender, guid)
@@ -1414,6 +1438,7 @@ events:RegisterEvent("CHAT_MSG_SYSTEM")
 events:RegisterEvent("GROUP_ROSTER_UPDATE")
 events:RegisterEvent("ADDON_ACTION_BLOCKED")
 events:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+events:RegisterEvent("CHAT_MSG_WHISPER_INFORM")
 for event in pairs(ns.CHAT_EVENTS) do events:RegisterEvent(event) end
 events:SetScript("OnEvent", function(_, event, ...)
     if event == "ADDON_LOADED" then
@@ -1425,6 +1450,10 @@ events:SetScript("OnEvent", function(_, event, ...)
         if not OKSServicesDB then return end
         local ok, err = pcall(ns.OnChat, event, ...)
         if not ok then ns.Debug("chat error: %s", tostring(err)) end
+    elseif event == "CHAT_MSG_WHISPER_INFORM" then
+        -- A whisper you sent (typed, or by a button of this addon).
+        local _, target = ...
+        pcall(ns.Talked, target)
     elseif event == "CHAT_MSG_SYSTEM" then
         pcall(ns.OnSystem, ...)
     elseif event == "GROUP_ROSTER_UPDATE" then

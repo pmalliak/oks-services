@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.29
+
+- The automatic greeting on join is skipped when you already wrote to that player in the last 5 minutes: a whisper (typed or from a button), an earlier greeting, or your own party chat while they were in your group. The minutes are in Options, Messages ("Skip Hi if I wrote them"); 0 greets always. The Hi button always sends.
+
 ## 0.8.28
 
 - "LF enchanter [Enchanting: Enchant Cloak - Superior Defense]" was listed as a general Enchanter request although you do not know that enchant. A linked enchant is now read like typed words (slot, effect and rank), and a line that links a recipe you do not have is no longer a general "LF enchanter".
