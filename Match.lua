@@ -832,6 +832,11 @@ local function TooStrong(line, r)
             for t in pairs(r.effect) do if NEEDS_SLOT[t] then return true end end
         end
     end
+    -- Plain "weapon" with no "2h" asks for the one-hand enchant: a two-hand
+    -- recipe only counts with its exact number ("25 agi wep"), handled above.
+    if r.rules and r.rules[1] and r.rules[1].slot == "2H" and line.set.WEAPON and not line.set["2H"] then
+        return true
+    end
     return false
 end
 M.TooStrong = TooStrong

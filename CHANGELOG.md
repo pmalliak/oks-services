@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.31
+
+- "wtb enchant weapon spell power" was listed as your 2H Weapon - Mighty Spell Power. Plain "weapon" with no "2h" now means the one-hand enchant, so a two-hand recipe only matches when the line says 2h (or two hand), or gives that recipe's exact number ("25 agi wep").
+
 ## 0.8.30
 
 - Offers are no longer listed as requests: "will provide Enchanting", "offering enchants", "enchants in return / in exchange". "Can anyone provide an enchant?" still counts as a request.
