@@ -19,6 +19,9 @@ function check(t)
   return #o > 0 and table.concat(o, ", ") or "none"
 end''')
 cases = [("what is an enchanting bot check?", False),
+ ('Anyone wanna trade services? Need help with a quest (twinking), will provide Enchanting "Forever"', False),
+ ("offering enchants, pst", False), ("will do enchanting in return for a summon", False),
+ ("can anyone provide an enchanter?", True), ("LF someone offering enchants", True),
  ("yeah. they have bots that invite anyone that types enchant", False),
  ("yeah. they have bots that invite anyone that types...", False),
  ("why is enchanting so expensive?", False),
