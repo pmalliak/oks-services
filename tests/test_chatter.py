@@ -59,6 +59,12 @@ for t, want in [("LF enchanter |cffffd000|Henchant:13746|h[Enchanting: Enchant C
                 ("LF enchanter", "Enchanter")]:
     got = L.eval('lnk')(t); flag = "ok " if got == want else "BAD"; bad += got != want
     print(flag, "linked", repr(t), "->", got)
+# Plain "weapon" is the one-hand enchant: a two-hand recipe needs "2h" or its exact number.
+L.execute('svc6 = { enchAny = true, recipes = { { id = 1, group = "enchanting", label = "2H SP", amount = 30, effect = { SP = true }, rules = ns.Match.EnchantRules("Enchant 2H Weapon - Mighty Spell Power") }, { id = 2, group = "enchanting", label = "2H Agi", amount = 25, effect = { AGI = true }, rules = ns.Match.EnchantRules("Enchant 2H Weapon - Agility") } }, custom = {} }; function wpn(t) local f = ns.Match.Find(ns.Match.Read(t), svc6); return f[1] and f[1].label or "none" end')
+for t, want in [("wtb enchant weapon spell power", "none"), ("wtb enchant 2h weapon spell power", "2H SP"),
+                ("lf 2h spell power", "2H SP"), ("lf 25 agi wep", "2H Agi"), ("lf agi weapon", "none")]:
+    got = L.eval('wpn')(t); flag = "ok " if got == want else "BAD"; bad += got != want
+    print(flag, "weapon", repr(t), "->", got)
 # A rank word right before another enchant's effect does not count for this recipe.
 too2 = L.eval('function(t, rank, eff) return ns.Match.TooStrong(ns.Match.Read(t), { group = "enchanting", rank = rank, effect = { [eff] = true } }) end')
 for t, rank, effn, want in [("LF Enchanter: Boots - Speed (+8% MS), Chest - Major Intellect (+10 Int), Bracer - Greater Spellpower (+16 SP)", 3, "SPEED", False),
