@@ -640,7 +640,26 @@ local QUESTION_OPENER = { what = true, whats = true, wat = true, wut = true, why
     hows = true, whys = true }
 local PRICE_WORD = { much = true, many = true, cost = true, costs = true, price = true, prices = true,
     charge = true, charging = true, gold = true, tip = true, g = true }
+-- "can u use both an armor kit and an enchant?", "do enchants stack with
+-- oils?": a question about how the game works, not an ask for the service.
+local MECH_OPENER = { can = true, could = true, ["do"] = true, does = true, is = true, are = true, will = true, would = true }
+local MECH_WORD = { both = true, stack = true, stacks = true, stacking = true, stackable = true, overwrite = true,
+    overwrites = true, replace = true, replaces = true, together = true }
+local function Mechanics(line)
+    local w = line.words
+    if not MECH_OPENER[w[1] or ""] then return false end
+    -- "can someone do both enchants" is an ask: "both" needs a using word.
+    local uses = line.set.use or line.set.have or line.set.put or line.set.apply or line.set.keep or line.set.wear
+    for i = 2, #w do
+        if MECH_WORD[w[i]] and (w[i] ~= "both" or uses) then return true end
+        if w[i] == "same" and w[i + 1] == "time" then return true end
+        if w[i] == "or" and (w[i + 1] == "is" or w[i + 1] == "just" or w[i + 1] == "only") then return true end
+    end
+    return false
+end
+
 local function Chatter(line)
+    if Mechanics(line) then return true end
     -- A link names exactly what they want made: always an ask.
     if next(line.spells) or next(line.items) then return false end
     -- Bots come up when people talk about chat, never when they ask for a service.
@@ -746,7 +765,8 @@ for w in ([[crusader fiery lifesteal lifestealing icy chill unholy demonslaying 
     mongoose executioner soulfrost sunfire battlemaster spellsurge savagery potency
     winters mighty riding striking impact beastslayer beastslaying
     dodge deflection threat stealth vitality surefooted cats swiftness boar
-    healing spellpower runspeed allstats revelation]]):gmatch("%S+") do NAMED_ENCHANTS[w] = true end
+    healing spellpower runspeed allstats revelation
+    arcanum arcanums libram librams rapidity]]):gmatch("%S+") do NAMED_ENCHANTS[w] = true end
 
 local function NamesEnchant(line)
     for _, w in ipairs(line.words) do

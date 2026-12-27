@@ -19,6 +19,10 @@ function check(t)
   return #o > 0 and table.concat(o, ", ") or "none"
 end''')
 cases = [("what is an enchanting bot check?", False),
+ ("LF enchanter with arcanum of rapidity", False), ("lf enchanter for libram of focus", False),
+ ("can u use both |cffffffff|Hitem:8173::::::::60:::::|h[Thick Armor Kit]|h|r and an enchant on an item? or is it just one of them?", False),
+ ("do enchants stack with sharpening stones?", False), ("does a new enchant replace the old one", False),
+ ("can u enchant for me?", True), ("can u do both enchants?", True), ("can someone do both enchants", True), ("is any enchanter around?", True),
  ('Anyone wanna trade services? Need help with a quest (twinking), will provide Enchanting "Forever"', False),
  ("offering enchants, pst", False), ("will do enchanting in return for a summon", False),
  ("can anyone provide an enchanter?", True), ("LF someone offering enchants", True),
