@@ -13,7 +13,7 @@ ns.Menu = Menu
 local sentTexts = {}
 
 local function Send(to, text, show)
-    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    local send = ns.SendChat
     if not send then return end
     if not show then sentTexts[text] = (GetTime and GetTime() or 0) end
     pcall(send, text, "WHISPER", nil, to)

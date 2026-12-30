@@ -792,7 +792,7 @@ function ns.Yell(kind, where)
         ns.Print("Open your %s window once so the addon can save its link. Sent as plain text this time.", missing)
     end
     where = where or (db.advertTrade and "trade" or "yell")
-    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    local send = ns.SendChat
     if where == "trade" then
         local id = TradeChannel()
         if not id then return ns.Print("You are not in the Trade channel here (only in cities).") end
@@ -1041,7 +1041,7 @@ function ns.CheckCity(req, tries)
     C_Timer.After(1, function() if ns.kicking == req then ns.kicking = nil end end)
     local msg = db.wrongCityMsg or ""
     if msg ~= "" then
-        local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+        local send = ns.SendChat
         local here = (GetRealZoneText and GetRealZoneText()) or ns.CityHere() or ""
         if issecretvalue and issecretvalue(here) then here = ns.CityHere() or "" end
         msg = msg:gsub("{name}", (req.name:gsub("%%", "%%%%"))):gsub("{city}", (here:gsub("%%", "%%%%")))
@@ -1064,8 +1064,23 @@ end
 
 -- Greet on join: once the wrong city check is done (so nobody is greeted and
 -- then kicked), say your greeting. Waits up to 10 seconds for the check.
--- Who you wrote to and when (whispers, greetings, party chat while they are
--- in your group). This session only.
+-- Every chat line this addon sends goes through here, so its own lines (Link,
+-- menu answers, Thanks) can be told from what you typed yourself.
+ns.autoSent = {}
+function ns.SendChat(text, ...)
+    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    if type(text) == "string" then ns.autoSent[text] = GetTime() end
+    return send(text, ...)
+end
+local function SentByAddon(text)
+    if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return false end
+    local t = ns.autoSent[text]
+    return t ~= nil and GetTime() - t < 15
+end
+
+-- Who you wrote to and when: what you typed yourself (whispers, party chat
+-- while they are in your group) and greetings. Lines the addon sent for you
+-- (Link, prices) do not count. This session only.
 ns.talked = {}
 function ns.Talked(name)
     if type(name) ~= "string" or (issecretvalue and issecretvalue(name)) or name == "" then return end
@@ -1200,7 +1215,7 @@ function ns.OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, 
     local name = ShortName(sender)
     if name == UnitName("player") then
         -- Your own party or raid line counts as talking to the listed people in your group.
-        if source == "PARTY" or source == "RAID" then
+        if (source == "PARTY" or source == "RAID") and not SentByAddon(text) then
             for _, r in ipairs(ns.requests) do
                 if ns.InGroup(r.name) then ns.Talked(r.name) end
             end
@@ -1452,8 +1467,8 @@ events:SetScript("OnEvent", function(_, event, ...)
         if not ok then ns.Debug("chat error: %s", tostring(err)) end
     elseif event == "CHAT_MSG_WHISPER_INFORM" then
         -- A whisper you sent (typed, or by a button of this addon).
-        local _, target = ...
-        pcall(ns.Talked, target)
+        local sent, target = ...
+        if not SentByAddon(sent) then pcall(ns.Talked, target) end
     elseif event == "CHAT_MSG_SYSTEM" then
         pcall(ns.OnSystem, ...)
     elseif event == "GROUP_ROSTER_UPDATE" then
