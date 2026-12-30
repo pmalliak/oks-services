@@ -231,7 +231,7 @@ end
 function Send(req, msg, chan)
     if not msg or msg == "" then return end
     chan = chan or "WHISPER"
-    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    local send = ns.SendChat
     local ok = send and pcall(send, msg, chan, nil, chan == "WHISPER" and req.full or nil)
     if not ok and ChatFrame_OpenChat then
         local prefix = chan == "WHISPER" and ("/w " .. req.full .. " ") or (chan == "RAID" and "/ra " or "/p ")
@@ -246,7 +246,7 @@ local function Greet(req, auto)
     local db = ns.DB()
     local text = Fill(db.greet or "Hi!", req, "")
     if text == "" then return end
-    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    local send = ns.SendChat
     if db.greetParty and ns.InGroup(req.name) then
         local chan = (IsInRaid and IsInRaid()) and "RAID" or "PARTY"
         local ok = send and pcall(send, text, chan)
@@ -325,7 +325,7 @@ local function SendLinks(req, cands)
     if cur == "" and #msgs == 0 then return end
     if cur ~= "" then msgs[#msgs + 1] = cur end
     local chan, prefix = Channel(req, true)
-    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    local send = ns.SendChat
     for _, m in ipairs(msgs) do
         local ok = send and pcall(send, m, chan, nil, chan == "WHISPER" and req.full or nil)
         if not ok then
@@ -480,7 +480,7 @@ end
 local function Thank(req)
     local db = ns.DB()
     local msg = (db.thanks or "Thanks!"):gsub("{name}", req.name)
-    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    local send = ns.SendChat
     -- Party chat only when they are alone with you (shift here means kick, not party chat).
     local chan, prefix = "WHISPER", "/w " .. req.full .. " "
     -- With shift it stays a whisper: the kick ends the party before a party line arrives.
@@ -1330,7 +1330,7 @@ local function BuildOptionsPage(parent)
     Toggle(msg, "Greet in party chat (once they joined)", function() return db.greetParty end, function(v) db.greetParty = v end)
     local skip = Field(msg, "Skip Hi if I wrote them (min)", 40, function() return db.greetSkipMin or 5 end, function(v)
         db.greetSkipMin = math.max(0, math.floor(tonumber(v) or db.greetSkipMin or 5))
-    end, "The automatic greeting is skipped when you whispered or greeted that player in the last this many minutes, or wrote in party chat while they were in your group. 0: always greet. The Hi button always sends.")
+    end, "The automatic greeting is skipped when you greeted that player, or typed them a whisper yourself, in the last this many minutes (also your own party chat while they were in your group). Lines the addon sends for you, like Link, do not count. 0: always greet. The Hi button always sends.")
     skip:SetNumeric(true)
     Sub(msg, "Thanks")
     Toggle(msg, "Thanks also clears the request", function() return db.thankRemove end, function(v) db.thankRemove = v end)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.33
+
+- The automatic greeting on join was skipped after you used Link (or any other button of the addon) on that player, because the addon counted its own whisper as "you already wrote to them". Now only a greeting, or a line you typed yourself, skips the next greeting.
+
 ## 0.8.32
 
 - Questions about how the game works are no longer listed: "can u use both [Thick Armor Kit] and an enchant on an item? or is it just one of them?", "do enchants stack with...", "does a new enchant replace the old one".
