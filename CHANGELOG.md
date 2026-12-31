@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.34
+
+- Link on a general request ("LF enchanter", "LF tailor", no recipe named) is no longer greyed out: a click sends your [Enchanting] or [Tailoring] link, the whole recipe list, with your line for that service. Shift-click sends just the link.
+- On requests that do name a recipe, right-click Link has a new entry "My whole recipe list".
+- The link is saved the last time you opened that profession window, so open it once per character.
+
 ## 0.8.33
 
 - The automatic greeting on join was skipped after you used Link (or any other button of the addon) on that player, because the addon counted its own whisper as "you already wrote to them". Now only a greeting, or a line you typed yourself, skips the next greeting.
