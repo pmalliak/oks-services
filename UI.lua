@@ -359,6 +359,36 @@ local function Trade(req)
     if not ok then ns.Print("Could not open a trade with %s (they need to be close to you).", req.name) end
 end
 
+-- Your [Enchanting] / [Tailoring] profession link (the whole recipe list),
+-- for a request about that profession. Saved the last time you opened the
+-- profession window; nil until then.
+local function ProfLinks(req)
+    local links = (ns.CharDB() or {}).profLinks or {}
+    local out, seen = {}, {}
+    for _, f in ipairs(req.found or {}) do
+        local prof = (f.group == "enchAny" or f.group == "enchanting") and "enchanting"
+            or (f.group == "tailorAny" or f.group == "tailoring") and "tailoring"
+        if prof and links[prof] and not seen[prof] then
+            seen[prof] = true
+            out[#out + 1] = links[prof]
+        end
+    end
+    return #out > 0 and table.concat(out, " ") or nil
+end
+
+-- Sends the profession link; with your line for their service unless shift is held.
+local function SendProfLink(req)
+    local link = ProfLinks(req)
+    if not link then return end
+    local chan = Channel(req, true)
+    if IsShiftKeyDown and IsShiftKeyDown() then return Send(req, link, chan) end
+    local one = ServiceLine(req, link)
+    if one and #one <= 255 then return Send(req, one, chan) end
+    local line = ServiceLine(req) or ""
+    if line ~= "" and #link + 1 + #line <= 255 then return Send(req, link .. " " .. line, chan) end
+    Send(req, link, chan)
+end
+
 -- "Link*": the request could mean more than one recipe or rank (right-click
 -- for the menu).
 local function LinkLabel(req)
@@ -434,10 +464,13 @@ local function Link(req, owner, button)
     if WantsTrade(req) then return Trade(req) end
     local cands = Candidates(req)
     if #cands == 0 then
-        if ns.ReqFee and ns.ReqFee(req) then Send(req, (ServiceLine(req)), (Channel(req))) end
+        if ns.ReqFee and ns.ReqFee(req) then Send(req, (ServiceLine(req)), (Channel(req)))
+        -- "LF enchanter" with no enchant named: your whole [Enchanting] list.
+        else SendProfLink(req) end
         return
     end
-    local menu = button == "RightButton" and #cands > 1 and MenuUtil and MenuUtil.CreateContextMenu and owner
+    local prof = ProfLinks(req)
+    local menu = button == "RightButton" and (#cands > 1 or prof) and MenuUtil and MenuUtil.CreateContextMenu and owner
     if not menu then
         if IsShiftKeyDown and IsShiftKeyDown() then return SendLinks(req, Picks(cands)) end
         return LinkWithLine(req, Picks(cands))
@@ -452,13 +485,15 @@ local function Link(req, owner, button)
             end)
         end
         root:CreateDivider()
-        root:CreateButton("All of these", function() SendLinks(req, cands) end)
+        if prof then root:CreateButton("My whole recipe list", function() SendProfLink(req) end) end
+        if #cands > 1 then root:CreateButton("All of these", function() SendLinks(req, cands) end) end
         root:CreateButton("|cff999999Edit in chat box (matched)...|r", function() LinkToChat(req, Picks(cands)) end)
     end)
 end
 
 local function HasLink(req)
     if ns.ReqFee and ns.ReqFee(req) then return true end   -- "Price" for services with a fee and no recipe
+    if ProfLinks(req) then return true end                 -- "LF enchanter": your profession link
     for _, f in ipairs(req.found or {}) do
         if f.spell or (type(f.id) == "string" and f.id:match("^recipe:%d+$")) then return true end
     end
@@ -540,7 +575,7 @@ local function BuildRequestRow(page, i)
     row.link = Button(row, "Link", 40, function(self, button) if row.req then Link(row.req, self, button) end end)
     row.link:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.link:SetPoint("RIGHT", row.thanks, "LEFT", -2, 0)
-    Tooltip(row.link, "Link / Trade / Portal", "Recipes: click whispers the matched link with your line for their service (party chat when they are the only one in your party). Shift-click sends just the link. Link* means there are other ranks or recipes: right-click to pick. Water and food: opens a trade. Portals you have: casts the portal.")
+    Tooltip(row.link, "Link / Trade / Portal", "A request for an enchanter or tailor with no recipe named: click sends your [Enchanting] or [Tailoring] list (open the profession window once so it is saved); on other requests it is in the right-click menu.\n\nRecipes: click whispers the matched link with your line for their service (party chat when they are the only one in your party). Shift-click sends just the link. Link* means there are other ranks or recipes: right-click to pick. Water and food: opens a trade. Portals you have: casts the portal.")
     row.target = Button(row, "Target", 46, function() ns.TargetBlocked() end)
     row.target:SetPoint("RIGHT", row.link, "LEFT", -2, 0)
     Tooltip(row.target, "Target", "Targets this player (out of combat).")
