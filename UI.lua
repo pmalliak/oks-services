@@ -1279,6 +1279,36 @@ local function BuildOptionsPage(parent)
     Opt(inv, "sureOnly", "Only auto-invite clear asks", "Auto-invites only lines with LF, need, WTB, looking for, can someone... (and whispers or recipe links). Others, like \"anyone?\" or \"pls\" alone, are listed as Not sure for you to click Invite.")
     Opt(inv, "partyFollow", "Read party chat of people who joined", "When someone from your list is in your group and names an enchant, pattern or city in party or raid chat, it is added to their card, so the Link button is ready. Works even with Party switched off in Channels.")
     Opt(inv, "convertToRaid", "Turn a full party into a raid")
+    do
+        local l = Text(inv, "GameFontHighlightSmall")
+        l:SetPoint("TOPLEFT", 4, inv.y - 6)
+        l:SetText("Mark on me when I lead")
+        local mark
+        local function Name() return (ns.MARKS[tonumber(db.markSelf) or 0] or "None") .. "  |cff9a9a9av|r" end
+        mark = Button(inv, Name(), 170, function(self)
+            local function Set(i)
+                db.markSelf = i
+                self:SetText(Name())
+                if ns.MarkSelf then pcall(ns.MarkSelf) end
+            end
+            if MenuUtil and MenuUtil.CreateContextMenu then
+                MenuUtil.CreateContextMenu(self, function(_, root)
+                    for i = 0, 8 do
+                        if root.CreateRadio then
+                            root:CreateRadio(ns.MARKS[i], function() return (tonumber(db.markSelf) or 0) == i end, function() Set(i) end)
+                        else
+                            root:CreateButton(ns.MARKS[i], function() Set(i) end)
+                        end
+                    end
+                end)
+            else
+                Set(((tonumber(db.markSelf) or 0) + 1) % 9)
+            end
+        end)
+        mark:SetPoint("TOPLEFT", 170, inv.y - 2)
+        Tooltip(mark, "Mark on me when I lead", "Puts this raid mark on you when you are the leader of a group, so the people you invited find you in the crowd. Set once per group: take it off by hand and it stays off until your next group. Not while paused.")
+        inv.y = inv.y - 26
+    end
     Field(inv, "Invite again after (sec)", 50, function() return db.cooldown end,
         function(v) db.cooldown = math.max(0, tonumber(v) or db.cooldown) end, "Stops repeat invites when someone asks twice.")
     Opt(inv, "autoJoin", "Ask to join when they are already in a group", "Only when you are not in a group yourself and the invite was automatic. Their leader accepts.")
