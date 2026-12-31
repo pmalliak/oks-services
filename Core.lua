@@ -56,6 +56,7 @@ local DEFAULTS = {
     skipHereCity = true,     -- skip portal requests to the city you are in
     skipInstances = true,    -- no scanning inside dungeons and raids (chat is hidden there anyway)
     convertToRaid = false,   -- turn a full party into a raid to invite more
+    markSelf = 0,            -- raid mark put on you when you lead a group (0: none, 3: purple diamond)
     whisper = "Hi! Invite sent for %s, come find me.",
     -- Whisper button text per service (%s = what they asked for). Empty: the line above.
     whispers = {
@@ -1445,6 +1446,24 @@ local function OnBlocked(addon, func)
     end
 end
 
+-- Your own raid mark, so people who join find you in the crowd. Set once per
+-- group, when you lead it (in a raid the leader may always mark); take it off
+-- by hand and it stays off until the next group.
+ns.MARKS = { [0] = "None", "Star (yellow)", "Circle (orange)", "Diamond (purple)", "Triangle (green)",
+    "Moon (white)", "Square (blue)", "Cross (red)", "Skull (white)" }
+local markedThisGroup
+function ns.MarkSelf()
+    local want = tonumber(ns.DB().markSelf) or 0
+    if not (IsInGroup and IsInGroup()) then markedThisGroup = nil return end
+    if want < 1 or want > 8 or markedThisGroup or ns.DB().paused then return end
+    if not (UnitIsGroupLeader and UnitIsGroupLeader("player")) then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    local have = GetRaidTargetIndex and GetRaidTargetIndex("player")
+    if issecretvalue and issecretvalue(have) then return end
+    markedThisGroup = true
+    if have ~= want and SetRaidTarget then pcall(SetRaidTarget, "player", want) end
+end
+
 -- Events ---------------------------------------------------------------------
 
 local events = CreateFrame("Frame")
@@ -1472,6 +1491,7 @@ events:SetScript("OnEvent", function(_, event, ...)
     elseif event == "CHAT_MSG_SYSTEM" then
         pcall(ns.OnSystem, ...)
     elseif event == "GROUP_ROSTER_UPDATE" then
+        pcall(ns.MarkSelf)
         for _, r in ipairs(ns.requests) do
             if ns.InGroup(r.name) then
                 if r.status ~= "Joined" and r.status ~= "In group" then

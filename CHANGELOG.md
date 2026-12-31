@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.35
+
+- New option in Options, Invites: "Mark on me when I lead". Pick a raid mark (for example Diamond, the purple one) and the addon puts it on you when you lead a group, so the people you invited find you in the crowd. It is set once per group: take it off by hand and it stays off until your next group. Off by default.
+
 ## 0.8.34
 
 - Link on a general request ("LF enchanter", "LF tailor", no recipe named) is no longer greyed out: a click sends your [Enchanting] or [Tailoring] link, the whole recipe list, with your line for that service. Shift-click sends just the link.
