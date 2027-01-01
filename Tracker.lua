@@ -368,8 +368,16 @@ local function Render()
     -- The title only shows when it fits: a narrow list used to squeeze it into a dot.
     local full = ("Services  |cff9a9a9a(%d)|r%s"):format(#list, flag)
     local short = ("|cff9a9a9a(%d)|r%s"):format(#list, flag)
-    local room = (frame.pause and frame.pause:GetLeft() and frame.header:GetLeft())
-        and (frame.pause:GetLeft() - frame.header:GetLeft() - 12) or 999
+    -- The mark button, while you lead a group without your mark.
+    local want = ns.WantsMark and ns.WantsMark()
+    if frame.mark then
+        if want then frame.mark.icon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. want) end
+        frame.mark:SetShown(want and true or false)
+        if ns.UpdateMark then ns.UpdateMark(frame.mark, want) end
+    end
+    local edge = (want and frame.mark) or frame.pause
+    local room = (edge and edge:GetLeft() and frame.header:GetLeft())
+        and (edge:GetLeft() - frame.header:GetLeft() - 12) or 999
     local function Wide(t)
         frame.title:SetText(t)
         local w = frame.title.GetUnboundedStringWidth and frame.title:GetUnboundedStringWidth()
@@ -493,6 +501,25 @@ local function Build()
         b:Paint()
     end
     frame.pause:SetPoint("RIGHT", frame.preset, "LEFT", -6, 0)
+    -- Mark: shows while you lead a group without the mark picked in Options;
+    -- one click puts it on you (Cast.lua lays a secure button over it).
+    do
+        local b = CreateFrame("Button", nil, header)
+        b:SetSize(16, 16)
+        b:SetPoint("RIGHT", frame.pause, "LEFT", -6, 0)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetAllPoints()
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText("Mark me", 1, 1, 1)
+            GameTooltip:AddLine("Puts your mark on you, so the people you invited find you. The game only allows this from a click. Pick the mark in Options, Invites.", nil, nil, nil, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", GameTooltip_Hide)
+        b:SetScript("OnClick", function() ns.Print("Marking works out of combat only.") end)
+        b:Hide()
+        frame.mark = b
+    end
     frame.title:SetPoint("RIGHT", frame.pause, "LEFT", -4, 0)
 
     frame.empty = Text(frame, "GameFontDisableSmall", "CENTER")

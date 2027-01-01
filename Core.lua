@@ -1446,22 +1446,28 @@ local function OnBlocked(addon, func)
     end
 end
 
--- Your own raid mark, so people who join find you in the crowd. Set once per
--- group, when you lead it (in a raid the leader may always mark); take it off
--- by hand and it stays off until the next group.
+-- Your own raid mark, so people who join find you in the crowd. The game
+-- only lets a click set a mark (an addon doing it by itself is blocked), so
+-- this only says when the mark button on the side list bar should show:
+-- you lead a group and do not carry the mark you picked.
 ns.MARKS = { [0] = "None", "Star (yellow)", "Circle (orange)", "Diamond (purple)", "Triangle (green)",
     "Moon (white)", "Square (blue)", "Cross (red)", "Skull (white)" }
-local markedThisGroup
-function ns.MarkSelf()
+local markTold
+function ns.WantsMark()
     local want = tonumber(ns.DB().markSelf) or 0
-    if not (IsInGroup and IsInGroup()) then markedThisGroup = nil return end
-    if want < 1 or want > 8 or markedThisGroup or ns.DB().paused then return end
-    if not (UnitIsGroupLeader and UnitIsGroupLeader("player")) then return end
-    if InCombatLockdown and InCombatLockdown() then return end
+    if want < 1 or want > 8 then return nil end
+    if not (IsInGroup and IsInGroup()) then markTold = nil return nil end
+    if not (UnitIsGroupLeader and UnitIsGroupLeader("player")) then return nil end
     local have = GetRaidTargetIndex and GetRaidTargetIndex("player")
-    if issecretvalue and issecretvalue(have) then return end
-    markedThisGroup = true
-    if have ~= want and SetRaidTarget then pcall(SetRaidTarget, "player", want) end
+    if issecretvalue and issecretvalue(have) then return nil end
+    if have == want then return nil end
+    return want
+end
+function ns.MarkSelf()
+    if ns.WantsMark() and not markTold then
+        markTold = true
+        ns.Print("Click the mark on the side list bar to put it on you.")
+    end
 end
 
 -- Events ---------------------------------------------------------------------
@@ -1473,6 +1479,8 @@ events:RegisterEvent("GROUP_ROSTER_UPDATE")
 events:RegisterEvent("ADDON_ACTION_BLOCKED")
 events:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 events:RegisterEvent("CHAT_MSG_WHISPER_INFORM")
+events:RegisterEvent("RAID_TARGET_UPDATE")
+events:RegisterEvent("PARTY_LEADER_CHANGED")
 for event in pairs(ns.CHAT_EVENTS) do events:RegisterEvent(event) end
 events:SetScript("OnEvent", function(_, event, ...)
     if event == "ADDON_LOADED" then
@@ -1484,6 +1492,9 @@ events:SetScript("OnEvent", function(_, event, ...)
         if not OKSServicesDB then return end
         local ok, err = pcall(ns.OnChat, event, ...)
         if not ok then ns.Debug("chat error: %s", tostring(err)) end
+    elseif event == "RAID_TARGET_UPDATE" or event == "PARTY_LEADER_CHANGED" then
+        pcall(ns.MarkSelf)
+        ns.Changed()
     elseif event == "CHAT_MSG_WHISPER_INFORM" then
         -- A whisper you sent (typed, or by a button of this addon).
         local sent, target = ...

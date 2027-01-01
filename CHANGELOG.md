@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.36
+
+- Fixed the game warning "OKSServices has been blocked from an action only available to the Blizzard UI" on a party invite with "Mark on me when I lead" set. The game does not let an addon set a raid mark by itself, so the addon no longer tries.
+- Instead, while you lead a group and do not carry the mark you picked, a small mark button shows on the side list bar, left of the pause symbol. One click puts the mark on you, and the button goes away. The option (Options, Invites) is now called "Mark button when I lead".
+
 ## 0.8.35
 
 - New option in Options, Invites: "Mark on me when I lead". Pick a raid mark (for example Diamond, the purple one) and the addon puts it on you when you lead a group, so the people you invited find you in the crowd. It is set once per group: take it off by hand and it stays off until your next group. Off by default.
