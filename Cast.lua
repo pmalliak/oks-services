@@ -254,6 +254,25 @@ function ns.UpdateTarget(over, req)
     b:SetShown(over:IsVisible() and true or false)
 end
 
+-- Mark button on the side list bar: a click puts raid mark `n` on you
+-- ("/tm [@player] n"). Hidden when n is nil.
+function ns.UpdateMark(over, n)
+    if not over or InCombat() then return end
+    local b = rawget(over, "oksTarget")
+    if not n then
+        if b then b:Hide(); b:ClearAllPoints() end
+        return
+    end
+    b = b or MakeTarget(over)
+    b:SetAttribute("type", "macro")
+    b:SetAttribute("macrotext", "/tm [@player] " .. n)
+    b:ClearAllPoints()
+    b:SetAllPoints(over)
+    b:SetFrameStrata(over:GetFrameStrata() or "HIGH")
+    b:SetFrameLevel((over:GetFrameLevel() or 1) + 6)
+    b:SetShown(over:IsVisible() and true or false)
+end
+
 -- The Target button itself is only clicked when the secure one is away (combat).
 function ns.TargetBlocked()
     ns.Print("Targeting from the list works out of combat only.")

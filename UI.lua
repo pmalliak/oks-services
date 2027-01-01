@@ -1282,14 +1282,14 @@ local function BuildOptionsPage(parent)
     do
         local l = Text(inv, "GameFontHighlightSmall")
         l:SetPoint("TOPLEFT", 4, inv.y - 6)
-        l:SetText("Mark on me when I lead")
+        l:SetText("Mark button when I lead")
         local mark
         local function Name() return (ns.MARKS[tonumber(db.markSelf) or 0] or "None") .. "  |cff9a9a9av|r" end
         mark = Button(inv, Name(), 170, function(self)
             local function Set(i)
                 db.markSelf = i
                 self:SetText(Name())
-                if ns.MarkSelf then pcall(ns.MarkSelf) end
+                ns.Changed()
             end
             if MenuUtil and MenuUtil.CreateContextMenu then
                 MenuUtil.CreateContextMenu(self, function(_, root)
@@ -1306,7 +1306,7 @@ local function BuildOptionsPage(parent)
             end
         end)
         mark:SetPoint("TOPLEFT", 170, inv.y - 2)
-        Tooltip(mark, "Mark on me when I lead", "Puts this raid mark on you when you are the leader of a group, so the people you invited find you in the crowd. Set once per group: take it off by hand and it stays off until your next group. Not while paused.")
+        Tooltip(mark, "Mark on me when I lead", "While you lead a group and do not carry this mark, a small mark button shows on the side list bar, left of the pause symbol. One click puts the mark on you, so the people you invited find you in the crowd. The game does not let an addon set a mark by itself, so it needs that click.")
         inv.y = inv.y - 26
     end
     Field(inv, "Invite again after (sec)", 50, function() return db.cooldown end,
