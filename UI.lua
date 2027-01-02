@@ -1378,7 +1378,7 @@ local function BuildOptionsPage(parent)
     end)
     pick:SetPoint("TOPLEFT", 80, msg.y - 2)
     msg.y = msg.y - 28
-    box = Edit(msg, 430, function() return cur[3]() end, function(v) cur[3](v) end)
+    box = Edit(msg, 430, function() return cur[3]() end, function(v) cur[4](v) end)
     box:SetPoint("TOPLEFT", 8, msg.y - 2)
     msg.y = msg.y - 26
     hint = Text(msg, "GameFontDisableSmall")
