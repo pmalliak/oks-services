@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.37
+
+- Options, Messages: a text you changed in the message box was not saved (broken since 0.8.23). Fixed. Texts changed since then need to be typed in again.
+
 ## 0.8.36
 
 - Fixed the game warning "OKSServices has been blocked from an action only available to the Blizzard UI" on a party invite with "Mark on me when I lead" set. The game does not let an addon set a raid mark by itself, so the addon no longer tries.
